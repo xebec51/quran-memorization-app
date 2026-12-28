@@ -1,27 +1,20 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  Check,
-  CheckCircle2,
-  ChevronDown,
-  Eye,
-  FastForward,
-  FileText,
-  Headphones,
-  Play,
-  Volume2,
-  VolumeX
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { useEffect, useRef, useState } from "react";
+import { ChevronDown, FileText, Play, RotateCcw, Square } from "lucide-react";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { productConfig } from "@/lib/config";
+import { ErrorAlert } from "@/components/ui/alert";
+import { PageHeader } from "@/components/ui/page-header";
+import { ResultBadge } from "@/components/ui/result-badge";
+import { PromptText } from "@/components/quran/ayah-text";
 import { apiFetch } from "@/lib/client/api";
 import {
   assessmentClassificationLabel,
   deriveAssessment
 } from "@/lib/memorization/assessment";
-import { AssessmentForm, RevealSkeletonRow } from "./assessment-form";
+import { AnswerPanel } from "./answer-panel";
+import { QuestionTabs } from "./question-tabs";
 
 type Assessment = "CORRECT" | "PARTIAL" | "MISSED";
 type MemorizationScope = "THIRTY_JUZ" | "TWENTY_JUZ" | "TEN_JUZ";
@@ -97,19 +90,19 @@ const scopeOptions = [
     value: "THIRTY_JUZ",
     label: "30 Juz",
     description: "Juz 1-30",
-    distribution: "3 wilayah wajib + 1 acak"
+    distribution: "Satu soal dari tiap 10 juz, ditambah satu soal acak"
   },
   {
     value: "TWENTY_JUZ",
     label: "20 Juz",
     description: "Juz 1-20",
-    distribution: "2 soal Juz 1-10 + 2 soal Juz 11-20"
+    distribution: "Dua soal dari Juz 1-10 dan dua dari Juz 11-20"
   },
   {
     value: "TEN_JUZ",
     label: "10 Juz",
     description: "Juz 1-10",
-    distribution: "1 soal dari tiap seperempat bagian"
+    distribution: "Satu soal dari tiap seperempat bagian"
   }
 ] as const satisfies readonly {
   value: MemorizationScope;
@@ -117,12 +110,6 @@ const scopeOptions = [
   description: string;
   distribution: string;
 }[];
-
-function scopeLabel(scope: MemorizationScope) {
-  return (
-    scopeOptions.find((option) => option.value === scope)?.label ?? "30 Juz"
-  );
-}
 
 function firstActiveIndex(pkg: PackageDto) {
   if (pkg.activeQuestionId) {
@@ -388,203 +375,208 @@ export function MemorizationApp({
 
   if (!pkg || !question) {
     return (
-      <div className="mx-auto grid max-w-4xl gap-6 pb-24">
-        <div className="flex items-start gap-4">
-          <div className="flex size-12 shrink-0 items-center justify-center rounded-md bg-[var(--primary)] text-white shadow-sm">
-            <Headphones aria-hidden className="size-6" />
-          </div>
-          <div>
-            <p className="text-sm font-semibold text-[var(--primary)]">
-              Latihan utama
-            </p>
-            <h1 className="mt-1 text-3xl font-semibold">Tes hafalan</h1>
-            <p className="mt-2 max-w-2xl text-[var(--muted)]">
-              {productConfig.tagline}
-            </p>
-          </div>
+      <div className="mx-auto grid max-w-2xl gap-6">
+        <PageHeader
+          title="Latihan hafalan"
+          description="Empat soal per paket. Dengarkan potongan ayat, lanjutkan dari hafalan, lalu nilai sendiri."
+        />
+        <ScopePicker
+          value={selectedScope}
+          disabled={pendingAction !== null}
+          onChange={setSelectedScope}
+        />
+        {error ? <ErrorAlert>{error}</ErrorAlert> : null}
+        <div className="grid gap-3">
+          <Button
+            className="min-h-12 w-full text-base"
+            onClick={loadPackage}
+            disabled={pendingAction === "package"}
+          >
+            {pendingAction === "package" ? "Menyiapkan..." : "Mulai latihan"}
+          </Button>
+          <p className="text-center text-sm text-[var(--muted)]">
+            Setiap halaman muncul satu kali sebelum siklus berulang.
+          </p>
         </div>
-        <Card className="grid gap-6 p-5 md:p-6">
-          <ScopeDropdown
-            value={selectedScope}
-            disabled={pendingAction !== null}
-            onChange={setSelectedScope}
-          />
-          {error ? (
-            <p
-              role="alert"
-              className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-[var(--danger)]"
-            >
-              {error}
-            </p>
-          ) : null}
-          <div className="flex flex-col gap-3 border-t border-[var(--border)] pt-5 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-[var(--muted)]">
-              Setiap halaman muncul satu kali sebelum siklus berulang.
-            </p>
-            <Button
-              className="w-full sm:w-auto"
-              onClick={loadPackage}
-              disabled={pendingAction === "package"}
-            >
-              <Play aria-hidden className="size-4 fill-current" />
-              {pendingAction === "package" ? "Menyiapkan..." : "Mulai latihan"}
-            </Button>
-          </div>
-        </Card>
       </div>
     );
   }
 
-  const assessedCount = pkg.questions.filter((item) => item.assessment).length;
-  const scopeSwitchDisabled =
-    pendingAction !== null || pendingAssessmentCount > 0;
+  const header = (
+    <MemorizationHeader
+      pkg={pkg}
+      saving={pendingAssessmentCount > 0}
+      loadingScope={pendingAction === "package" ? selectedScope : null}
+      disabled={pendingAction !== null || pendingAssessmentCount > 0}
+      onScopeChange={switchScope}
+    />
+  );
 
   if (packageComplete) {
+    const fluentCount = pkg.questions.filter(
+      (item) => item.assessment === "CORRECT"
+    ).length;
+    const allFluent = fluentCount === pkg.questions.length;
     return (
-      <div className="grid gap-4 pb-24">
-        <ScopeDropdown
-          value={pkg.cycle.scope}
-          loadingValue={pendingAction === "package" ? selectedScope : null}
-          disabled={scopeSwitchDisabled}
-          onChange={switchScope}
-        />
-        <MemorizationHeader
-          pkg={pkg}
-          pendingAssessmentCount={pendingAssessmentCount}
-          switchingScope={pendingAction === "package"}
-        />
-        {error ? (
-          <Card role="alert" className="text-sm text-[var(--danger)]">
-            {error}
-          </Card>
-        ) : null}
-        <Card className="grid gap-4 tasmiq-panel-enter">
+      <div className="mx-auto grid max-w-3xl gap-5">
+        {header}
+        {error ? <ErrorAlert>{error}</ErrorAlert> : null}
+        <Card className="grid gap-5 tasmiq-panel-enter">
           <div>
-            <h2 className="text-xl font-semibold">Paket selesai</h2>
-            <p className="mt-1 text-sm text-[var(--muted)]">
-              {assessedCount}/{pkg.questions.length} soal sudah dievaluasi.
+            <h2 className="text-xl font-bold">Paket selesai</h2>
+            <p className="mt-1 text-[var(--muted)]">
+              {fluentCount} dari {pkg.questions.length} soal lancar.
+              {allFluent
+                ? ""
+                : " Sisanya tersimpan di Evaluasi untuk dilatih lagi."}
             </p>
           </div>
-          <Button
-            onClick={loadPackage}
-            disabled={pendingAction === "package" || pendingAssessmentCount > 0}
-          >
-            {pendingAction === "package" ? "Memuat..." : "Paket berikutnya"}
-          </Button>
+          <ul className="divide-y divide-[var(--border)] border-y border-[var(--border)]">
+            {pkg.questions.map((item) => (
+              <li
+                key={item.id}
+                className="flex min-h-12 items-center justify-between gap-4"
+              >
+                <span className="shrink-0 text-sm font-medium">
+                  Soal {item.order}
+                </span>
+                {item.assessment ? (
+                  <ResultBadge assessment={item.assessment} />
+                ) : null}
+              </li>
+            ))}
+          </ul>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Button
+              onClick={loadPackage}
+              disabled={
+                pendingAction === "package" || pendingAssessmentCount > 0
+              }
+            >
+              {pendingAction === "package" ? "Memuat..." : "Paket berikutnya"}
+            </Button>
+            {allFluent ? null : (
+              <ButtonLink href="/evaluation" variant="secondary">
+                Latih yang belum lancar
+              </ButtonLink>
+            )}
+          </div>
         </Card>
       </div>
     );
   }
 
   return (
-    <div className="grid gap-4 pb-24">
-      <ScopeDropdown
-        value={pkg.cycle.scope}
-        loadingValue={pendingAction === "package" ? selectedScope : null}
-        disabled={scopeSwitchDisabled}
-        onChange={switchScope}
+    <div className="mx-auto grid max-w-3xl gap-4">
+      {header}
+      <QuestionTabs
+        questions={pkg.questions}
+        activeIndex={activeIndex}
+        busy={questionActionsBusy}
+        canSwitch={canSwitchQuestion}
+        onSelect={setActiveIndex}
       />
-      <MemorizationHeader
-        pkg={pkg}
-        pendingAssessmentCount={pendingAssessmentCount}
-        switchingScope={pendingAction === "package"}
-      />
-      <div
-        className="grid gap-2"
-        style={{ gridTemplateColumns: `repeat(${pkg.questions.length}, 1fr)` }}
-        aria-label="Pertanyaan"
-      >
-        {pkg.questions.map((item, index) => (
-          <button
-            key={item.id}
-            disabled={
-              questionActionsBusy ||
-              (index !== activeIndex && !canSwitchQuestion)
-            }
-            aria-label={
-              index !== activeIndex && !canSwitchQuestion
-                ? `Soal ${item.order} - buka seluruh ayat soal saat ini dahulu`
-                : `Soal ${item.order}`
-            }
-            onClick={() => {
-              setActiveIndex(index);
-            }}
-            className={`flex min-h-11 items-center justify-center gap-2 rounded-md border px-2 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-55 ${
-              index === activeIndex
-                ? "border-[var(--primary)] bg-[var(--primary)] text-white shadow-sm"
-                : item.assessment
-                  ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                  : "border-[var(--border)] bg-white hover:border-slate-300 hover:bg-slate-50"
-            }`}
-          >
-            {item.assessment ? <Check aria-hidden className="size-4" /> : null}
-            <span>Soal {item.order}</span>
-          </button>
-        ))}
-      </div>
-      {error ? (
-        <Card className="text-sm text-[var(--danger)]">{error}</Card>
-      ) : null}
+      {error ? <ErrorAlert>{error}</ErrorAlert> : null}
       <div aria-live="polite" className="sr-only" ref={revealAnnounceRef} />
-      <Card className="grid gap-5">
-        <QuestionPanel
-          key={question.id}
-          question={question}
-          pendingAction={pendingAction}
-          canUseQuestionActions={canUseQuestionActions}
-          pendingAssessment={pendingAssessments[question.id] ?? null}
-          onRevealNext={revealNext}
-          onRevealAll={revealAll}
-          onAssess={assess}
-        />
-      </Card>
+      <QuestionPanel
+        key={question.id}
+        question={question}
+        pendingAction={pendingAction}
+        canUseQuestionActions={canUseQuestionActions}
+        pendingAssessment={pendingAssessments[question.id] ?? null}
+        onRevealNext={revealNext}
+        onRevealAll={revealAll}
+        onAssess={assess}
+      />
     </div>
   );
 }
 
-function ScopeDropdown({
+function ScopePicker({
   value,
-  loadingValue = null,
   disabled,
   onChange
 }: {
   value: MemorizationScope;
-  loadingValue?: MemorizationScope | null;
   disabled: boolean;
   onChange: (scope: MemorizationScope) => void;
 }) {
-  const selectedOption =
-    scopeOptions.find((option) => option.value === value) ?? scopeOptions[0];
-  const loadingOption = scopeOptions.find(
-    (option) => option.value === loadingValue
+  return (
+    <fieldset disabled={disabled}>
+      <legend className="mb-2 font-semibold">Cakupan hafalan</legend>
+      <div className="divide-y divide-[var(--border)] overflow-hidden rounded-lg border border-[var(--border)] bg-white">
+        {scopeOptions.map((option) => (
+          <label
+            key={option.value}
+            className="flex cursor-pointer items-center gap-4 px-4 py-4 transition-colors hover:bg-[var(--subtle)] has-checked:bg-[var(--primary-soft)] has-focus-visible:outline-3 has-focus-visible:-outline-offset-3 has-focus-visible:outline-[var(--accent)]"
+          >
+            <input
+              type="radio"
+              name="scope"
+              value={option.value}
+              checked={option.value === value}
+              onChange={() => onChange(option.value)}
+              className="size-5 shrink-0 accent-[var(--primary)] outline-none"
+            />
+            <span>
+              <span className="block font-bold">{option.label}</span>
+              <span className="block text-sm text-[var(--muted)]">
+                {option.distribution}
+              </span>
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
+}
+
+function MemorizationHeader({
+  pkg,
+  saving,
+  loadingScope,
+  disabled,
+  onScopeChange
+}: {
+  pkg: PackageDto;
+  saving: boolean;
+  loadingScope: MemorizationScope | null;
+  disabled: boolean;
+  onScopeChange: (scope: MemorizationScope) => void;
+}) {
+  const pagesTested = finiteNonNegative(pkg.cycle.pagesTested);
+  const targetPages = finiteNonNegative(pkg.cycle.targetPages);
+  const progress =
+    targetPages > 0 ? Math.min(100, (pagesTested / targetPages) * 100) : 0;
 
   return (
-    <section className="grid gap-3 rounded-md border border-[var(--border)] bg-white p-4 shadow-sm sm:grid-cols-[minmax(0,1fr)_minmax(220px,320px)] sm:items-center">
-      <div>
-        <p className="text-sm font-semibold text-[var(--foreground)]">
-          Kategori hafalan
-        </p>
-        <p className="mt-1 text-sm text-[var(--muted)]">
-          {loadingOption
-            ? `Memuat ${loadingOption.label}...`
-            : selectedOption.distribution}
-        </p>
-      </div>
-      <label className="grid gap-1 text-sm font-medium">
-        <span className="sr-only">Pilih cakupan hafalan</span>
-        <span className="relative">
+    <div className="grid gap-3">
+      <div className="flex items-center justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-xl font-bold tracking-tight md:text-2xl">
+            Latihan hafalan
+          </h1>
+          <p className="text-sm text-[var(--muted)]" aria-live="polite">
+            {saving
+              ? "Menyimpan evaluasi..."
+              : loadingScope
+                ? "Memuat cakupan..."
+                : `Siklus ${pkg.cycle.cycleNumber}, Paket ${pkg.packageNumber}`}
+          </p>
+        </div>
+        <label className="relative shrink-0">
+          <span className="sr-only">Cakupan hafalan</span>
           <select
-            value={loadingValue ?? value}
+            value={loadingScope ?? pkg.cycle.scope}
             disabled={disabled}
             onChange={(event) =>
-              onChange(event.target.value as MemorizationScope)
+              onScopeChange(event.target.value as MemorizationScope)
             }
-            className="h-11 w-full appearance-none rounded-md border border-[var(--border)] bg-white px-3 pr-10 font-semibold text-[var(--foreground)] shadow-sm outline-none transition focus:border-[var(--primary)] focus:ring-2 focus:ring-emerald-100 disabled:cursor-not-allowed disabled:opacity-60"
+            className="h-11 appearance-none rounded-md border border-[var(--border)] bg-white pl-3 pr-9 text-base font-semibold disabled:cursor-not-allowed disabled:opacity-60"
           >
             {scopeOptions.map((option) => (
               <option key={option.value} value={option.value}>
-                {option.label} - {option.description}
+                {option.label}
               </option>
             ))}
           </select>
@@ -592,71 +584,28 @@ function ScopeDropdown({
             aria-hidden
             className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-[var(--muted)]"
           />
-        </span>
-      </label>
-    </section>
-  );
-}
-
-function MemorizationHeader({
-  pkg,
-  pendingAssessmentCount,
-  switchingScope
-}: {
-  pkg: PackageDto;
-  pendingAssessmentCount: number;
-  switchingScope: boolean;
-}) {
-  const pagesTested = finiteNonNegative(pkg.cycle.pagesTested);
-  const targetPages = finiteNonNegative(pkg.cycle.targetPages);
-  const progress =
-    targetPages > 0
-      ? Math.min(100, Math.round((pagesTested / targetPages) * 100))
-      : 0;
-
-  return (
-    <div className="grid gap-3 rounded-md border border-[var(--border)] bg-white p-4 shadow-sm md:grid-cols-[1fr_auto] md:items-center">
-      <div className="min-w-0">
-        <p className="text-sm font-medium text-[var(--muted)]">
-          {scopeLabel(pkg.cycle.scope)} - Siklus {pkg.cycle.cycleNumber} - Paket{" "}
-          {pkg.packageNumber}
-        </p>
-        <h1 className="text-2xl font-semibold">Latihan hafalan</h1>
-        {pendingAssessmentCount > 0 ? (
-          <p className="mt-1 text-sm text-[var(--muted)]">
-            Menyimpan evaluasi...
-          </p>
-        ) : null}
-        {switchingScope ? (
-          <p className="mt-1 text-sm text-[var(--muted)]">
-            Memuat kategori hafalan...
-          </p>
-        ) : null}
+        </label>
       </div>
-      <div className="grid min-w-44 gap-2">
-        <div className="flex items-center justify-between gap-3 text-xs font-medium text-[var(--muted)]">
-          <span>Progres siklus</span>
-          <span>{targetPages > 0 ? `${pagesTested}/${targetPages}` : "-"}</span>
-        </div>
-        <div
-          className="h-2 overflow-hidden rounded-full bg-slate-100"
-          role="progressbar"
-          aria-label="Progres halaman dalam siklus"
-          aria-valuemin={0}
-          aria-valuemax={targetPages > 0 ? targetPages : 1}
-          aria-valuenow={Math.min(pagesTested, targetPages || 1)}
-        >
+      {targetPages > 0 ? (
+        <div className="flex items-center gap-3">
           <div
-            className="h-full rounded-full bg-[var(--accent)] transition-[width]"
-            style={{ width: `${progress}%` }}
-          />
+            className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--border)]"
+            role="progressbar"
+            aria-label="Progres halaman dalam siklus"
+            aria-valuemin={0}
+            aria-valuemax={targetPages}
+            aria-valuenow={Math.min(pagesTested, targetPages)}
+          >
+            <div
+              className="h-full rounded-full bg-[var(--primary)] transition-[width]"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+          <span className="text-xs tabular-nums text-[var(--muted)]">
+            {pagesTested} dari {targetPages} halaman
+          </span>
         </div>
-        <p className="text-right text-xs text-[var(--muted)]">
-          {targetPages > 0
-            ? `${progress}% halaman teruji`
-            : "Progres disiapkan"}
-        </p>
-      </div>
+      ) : null}
     </div>
   );
 }
@@ -683,25 +632,13 @@ function QuestionPanel({
   onAssess: (belCount: number, tuntunCount: number) => void;
 }) {
   const questionComplete = question.assessment !== null;
-  const reveal = question.reveal;
   const [showVisualPrompt, setShowVisualPrompt] = useState(false);
   const [isPlayingPrompt, setIsPlayingPrompt] = useState(false);
+  const [isLoadingPrompt, setIsLoadingPrompt] = useState(false);
   const [promptAudio, setPromptAudio] = useState<PromptAudioClip | null>(null);
   const [audioError, setAudioError] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioFrameRef = useRef<number | null>(null);
-  // Grading is only allowed once the entire boundary has been revealed -
-  // enforced again server-side in submitAssessment - so there is no
-  // separate "grade early" affordance; this panel simply appears once
-  // reveal.isComplete, derived directly during render.
-  const assessmentOpen = reveal.isComplete;
-  const revealButtonLabel = useMemo(() => {
-    if (pendingAction === "reveal") return "Membuka...";
-    return reveal.revealedAyahCount === 0
-      ? "Lihat Ayat Pertama"
-      : "Lihat Ayat Berikutnya";
-  }, [pendingAction, reveal.revealedAyahCount]);
-
   useEffect(() => {
     return () => {
       stopPrompt();
@@ -711,6 +648,7 @@ function QuestionPanel({
   async function playPrompt() {
     stopPrompt();
     setAudioError(null);
+    setIsLoadingPrompt(true);
     try {
       const clip = await apiFetch<PromptAudioClip>(
         "/api/memorization/audio",
@@ -725,6 +663,8 @@ function QuestionPanel({
         err instanceof Error ? err.message : "Audio soal gagal diputar."
       );
       setShowVisualPrompt(true);
+    } finally {
+      setIsLoadingPrompt(false);
     }
   }
 
@@ -784,166 +724,90 @@ function QuestionPanel({
     setIsPlayingPrompt(false);
   }
 
+  const audioStatus = isLoadingPrompt
+    ? "Memuat audio..."
+    : isPlayingPrompt
+      ? "Sedang diputar"
+      : promptAudio
+        ? promptAudio.reciterName
+        : "Dengarkan, lalu lanjutkan bacaannya";
+  const PromptIcon = isPlayingPrompt ? Square : promptAudio ? RotateCcw : Play;
+
   return (
-    <div className="grid gap-5 tasmiq-panel-enter">
-      <section className="overflow-hidden rounded-md border border-[#27584b] bg-[#173b32] text-white shadow-sm">
-        <div className="grid gap-5 p-5 sm:grid-cols-[auto_1fr] sm:items-center md:p-6">
-          <div
-            className={`flex size-16 items-center justify-center rounded-full bg-white/10 text-[#f2bd62] ${isPlayingPrompt ? "tasmiq-audio-active" : ""}`}
-          >
-            <Headphones aria-hidden className="size-8" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase text-emerald-100">
-              Soal {question.order} dari {question.totalQuestions}
-            </p>
-            <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <h2 className="text-xl font-semibold">Audio soal</h2>
-              <span className="text-sm text-emerald-100" aria-live="polite">
-                {isPlayingPrompt
-                  ? "Sedang diputar"
-                  : promptAudio?.questionId === question.id
-                    ? promptAudio.reciterName
-                    : "Suara syeikh"}
-              </span>
-            </div>
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                onClick={playPrompt}
-                className="bg-white text-[#173b32] hover:bg-emerald-50"
-              >
-                <Volume2 aria-hidden className="size-4" />
-                {isPlayingPrompt ? "Putar ulang" : "Putar soal"}
-              </Button>
-              {isPlayingPrompt ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={stopPrompt}
-                  className="text-white hover:bg-white/10"
-                >
-                  <VolumeX aria-hidden className="size-4" />
-                  Hentikan
-                </Button>
-              ) : null}
-            </div>
-          </div>
-        </div>
-        <div className="border-t border-white/10 bg-black/10 px-5 py-3 md:px-6">
-          <Button
+    <div className="grid gap-4 tasmiq-panel-enter">
+      <section className="overflow-hidden rounded-lg bg-[#123f32] text-white">
+        <div className="flex items-center gap-4 p-4 md:p-6">
+          <button
             type="button"
-            variant="ghost"
-            onClick={() => setShowVisualPrompt((current) => !current)}
-            aria-expanded={showVisualPrompt}
-            className="min-h-9 px-2 text-emerald-50 hover:bg-white/10"
+            onClick={isPlayingPrompt ? stopPrompt : playPrompt}
+            disabled={isLoadingPrompt}
+            aria-label={
+              isPlayingPrompt
+                ? "Hentikan audio"
+                : promptAudio
+                  ? "Putar ulang soal"
+                  : "Putar soal"
+            }
+            className={`flex size-16 shrink-0 items-center justify-center rounded-full bg-white text-[#123f32] transition-colors hover:bg-[#e2f0ea] disabled:opacity-60 ${isPlayingPrompt ? "tasmiq-audio-active" : ""}`}
           >
-            <FileText aria-hidden className="size-4" />
-            {showVisualPrompt ? "Sembunyikan teks" : "Lihat teks soal"}
-          </Button>
+            <PromptIcon aria-hidden className="size-6 fill-current" />
+          </button>
+          <div className="min-w-0">
+            <h2 className="text-lg font-bold">
+              Soal {question.order} dari {question.totalQuestions}
+            </h2>
+            <p className="text-sm text-[#c5ded4]" aria-live="polite">
+              {audioStatus}
+            </p>
+          </div>
         </div>
         {audioError ? (
           <p
             role="alert"
-            className="border-t border-red-300/20 bg-red-950/30 px-5 py-3 text-sm text-red-100 md:px-6"
+            className="border-t border-white/15 bg-[#5a1d17] px-4 py-3 text-sm md:px-6"
           >
-            {audioError}
+            {audioError} Gunakan teks soal di bawah.
           </p>
         ) : null}
-        {showVisualPrompt ? (
-          <div
-            className="quran-text min-h-44 border-t border-white/10 bg-[#fbfaf4] p-5 text-right text-4xl text-[var(--foreground)] md:p-6 md:text-5xl"
-            translate="no"
-            lang="ar"
-            dir="rtl"
-          >
-            {question.fragmentText}
-            <span aria-hidden className="text-[var(--accent)]">
-              {" "}
-              ...
-            </span>
-          </div>
-        ) : null}
+        <button
+          type="button"
+          onClick={() => setShowVisualPrompt((current) => !current)}
+          aria-expanded={showVisualPrompt}
+          className="flex min-h-11 w-full items-center gap-2 border-t border-white/15 px-4 text-sm font-semibold text-[#e2f0ea] transition-colors hover:bg-white/10 focus-visible:-outline-offset-3 md:px-6"
+        >
+          <FileText aria-hidden className="size-4" />
+          {showVisualPrompt ? "Sembunyikan teks" : "Lihat teks soal"}
+        </button>
       </section>
-      {questionComplete ? (
-        <div className="flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
-          <CheckCircle2 aria-hidden className="size-4 shrink-0" />
-          <span>
-            Soal ini sudah dievaluasi: {assessmentLabel(question.assessment)}
-          </span>
+      {showVisualPrompt ? (
+        <div className="mushaf-sheet tasmiq-panel-enter">
+          <PromptText text={question.fragmentText} />
         </div>
       ) : null}
       {pendingAssessment ? (
-        <div className="rounded-md bg-slate-50 p-3 text-sm text-[var(--muted)]">
-          Menyimpan: {assessmentLabel(pendingAssessment.assessment)} (bel{" "}
+        <p role="status" className="text-sm text-[var(--muted)]">
+          Menyimpan:{" "}
+          {assessmentClassificationLabel(pendingAssessment.assessment)} (bel{" "}
           {pendingAssessment.belCount}, tuntun {pendingAssessment.tuntunCount})
-        </div>
+        </p>
+      ) : question.assessment ? (
+        <p className="flex items-center gap-2 text-sm">
+          Sudah dinilai <ResultBadge assessment={question.assessment} />
+        </p>
       ) : null}
-      {reveal.verses.length > 0 ? (
-        <div className="grid gap-3 rounded-md border border-[var(--border)] p-4 tasmiq-panel-enter">
-          <p className="text-sm text-[var(--muted)]">
-            Ayat {reveal.revealedAyahCount}/{reveal.totalAyahCount} terbuka
-            {reveal.isComplete ? " - halaman ini selesai" : ""}
-          </p>
-          {reveal.verses.map((verse) => (
-            <div key={verse.verseKey} className="grid gap-1">
-              <p className="text-xs text-[var(--muted)]">
-                {verse.surah} - {verse.verseKey} - Juz {verse.juz} - Halaman{" "}
-                {verse.page}
-              </p>
-              <p
-                className="quran-text text-right text-3xl"
-                translate="no"
-                lang="ar"
-                dir="rtl"
-              >
-                {verse.text}
-              </p>
-            </div>
-          ))}
-          {pendingAction === "reveal" ? <RevealSkeletonRow /> : null}
-        </div>
-      ) : pendingAction === "reveal" ? (
-        <div className="grid gap-3 rounded-md border border-[var(--border)] p-4 tasmiq-panel-enter">
-          <RevealSkeletonRow />
-        </div>
-      ) : null}
-      {/* Below the revealed-ayat list, not above it, so the button stays
-          anchored right after the last-opened ayah as the list grows -
-          requested explicitly so the reveal action always sits next to
-          what it just added, not scrolled away above a growing list. */}
-      {!reveal.isComplete ? (
-        <div className="grid gap-2 sm:grid-cols-2">
-          <Button
-            onClick={onRevealNext}
-            disabled={!canUseQuestionActions || reveal.isComplete}
-          >
-            <Eye aria-hidden className="h-4 w-4" /> {revealButtonLabel}
-          </Button>
-          <Button
-            variant="secondary"
-            onClick={onRevealAll}
-            disabled={!canUseQuestionActions || reveal.isComplete}
-          >
-            <FastForward aria-hidden className="h-4 w-4" />{" "}
-            {pendingAction === "reveal-all"
-              ? "Membuka semua ayat..."
-              : "Soal selesai dijawab"}
-          </Button>
-        </div>
-      ) : null}
-      {assessmentOpen ? (
-        <div className="grid gap-3 rounded-md border border-[var(--border)] p-4 tasmiq-panel-enter">
-          <p className="text-sm font-medium">Evaluasi jawaban</p>
-          <AssessmentForm onAssess={onAssess} />
-        </div>
-      ) : null}
+      <AnswerPanel
+        reveal={question.reveal}
+        pending={
+          pendingAction === "reveal" || pendingAction === "reveal-all"
+            ? pendingAction
+            : null
+        }
+        disabled={!canUseQuestionActions}
+        assessed={questionComplete}
+        onRevealNext={onRevealNext}
+        onRevealAll={onRevealAll}
+        onAssess={onAssess}
+      />
     </div>
   );
-}
-
-function assessmentLabel(assessment: Assessment | null) {
-  return assessment
-    ? assessmentClassificationLabel(assessment)
-    : "Belum dinilai";
 }

@@ -1,25 +1,18 @@
 "use client";
 
 import { useRef, useState } from "react";
-import {
-  CheckCircle2,
-  Eye,
-  FastForward,
-  History,
-  ListChecks,
-  Trophy,
-  Video,
-  RotateCcw,
-  FileText
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ExternalLink, FileText, RotateCcw } from "lucide-react";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ErrorAlert } from "@/components/ui/alert";
+import { PageHeader } from "@/components/ui/page-header";
+import { ResultBadge } from "@/components/ui/result-badge";
+import { StatRow } from "@/components/ui/stat-row";
+import { PromptText } from "@/components/quran/ayah-text";
+import { AnswerPanel } from "@/components/memorization/answer-panel";
+import { QuestionTabs } from "@/components/memorization/question-tabs";
 import { apiFetch } from "@/lib/client/api";
-import {
-  assessmentClassificationLabel,
-  formatAssessmentPerformance
-} from "@/lib/memorization/assessment";
-import { AssessmentForm } from "@/components/memorization/assessment-form";
+import { formatAssessmentPerformance } from "@/lib/memorization/assessment";
 
 type Assessment = "CORRECT" | "PARTIAL" | "MISSED";
 type CompetitionBranch = "HIFZH_30_JUZ_INDEPENDENT" | "TAFSIR_ARABIC";
@@ -110,12 +103,6 @@ type AssessmentMutation = {
 
 function branchLabel(branch: CompetitionBranch) {
   return branch === "HIFZH_30_JUZ_INDEPENDENT" ? "30 Juz" : "Tafsir";
-}
-
-function assessmentLabel(assessment: Assessment | null) {
-  return assessment
-    ? assessmentClassificationLabel(assessment)
-    : "Belum dinilai";
 }
 
 function firstActiveIndex(pkg: PackageDto) {
@@ -380,123 +367,74 @@ export function StqhnApp({
     }
   }
 
+  const packageLabel = pkg
+    ? `Peserta ${pkg.participantDisplayNo}, hari ${pkg.competitionDay}, ${branchLabel(pkg.competitionBranch)}`
+    : "";
+  const fluentCount =
+    pkg?.questions.filter((item) => item.assessment === "CORRECT").length ?? 0;
+
   return (
-    <div className="grid gap-4 pb-20">
-      <div>
-        <h1 className="flex items-center gap-2 text-2xl font-semibold">
-          <Trophy aria-hidden className="h-6 w-6 text-[var(--primary)]" />
-          STQHN 2025
-        </h1>
-        <p className="mt-1 text-[var(--muted)]">
-          Bank soal hafalan asli dari Seleksi Tilawah Qur&apos;an dan Hafalan
-          Nasional 2025 - diacak per paket peserta, tidak berulang sebelum semua
-          paket dicoba.
-        </p>
-      </div>
+    <div className="mx-auto grid max-w-3xl gap-6">
+      <PageHeader
+        title="STQHN 2025"
+        description="Soal asli dari Seleksi Tilawatil Qur'an dan Hadis Nasional 2025. Tiap paket milik satu peserta dan tidak berulang sebelum semuanya dicoba."
+      />
 
-      <Card>
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:divide-x sm:divide-[var(--border)]">
-          <Metric
-            icon={ListChecks}
-            label="Total soal"
-            value={summary.totalQuestions}
-          />
-          <Metric
-            icon={Trophy}
-            label="Sudah dicoba"
-            value={summary.attemptedCount}
-            className="sm:pl-4"
-          />
-          <Metric
-            icon={CheckCircle2}
-            label="Lancar"
-            value={summary.correctCount}
-            className="sm:pl-4"
-          />
-          <Metric
-            icon={History}
-            label="Belum Lancar"
-            value={summary.missedCount}
-            className="sm:pl-4"
-          />
-        </div>
-      </Card>
-
-      {error ? (
-        <Card role="alert" className="text-sm text-[var(--danger)]">
-          {error}
-        </Card>
-      ) : null}
+      {error ? <ErrorAlert>{error}</ErrorAlert> : null}
 
       {!pkg || !question ? (
         <Card className="grid gap-4">
-          <div>
-            <h2 className="text-xl font-semibold">Latihan Soal STQHN</h2>
-            <p className="mt-1 text-sm text-[var(--muted)]">
-              Setiap sesi berisi 1 paket (4 soal dari satu peserta), dipilih
-              acak dan tidak akan berulang sampai semua paket pernah dicoba.
-            </p>
-          </div>
-          <Button onClick={loadPackage} disabled={pendingAction === "package"}>
+          <p>
+            Satu paket berisi empat soal dari satu peserta, dipilih secara acak.
+          </p>
+          <Button
+            onClick={loadPackage}
+            disabled={pendingAction === "package"}
+            className="sm:justify-self-start"
+          >
             {pendingAction === "package" ? "Memuat..." : "Mulai latihan"}
           </Button>
         </Card>
       ) : packageComplete ? (
         <Card className="grid gap-4 tasmiq-panel-enter">
           <div>
-            <h2 className="text-xl font-semibold">Paket selesai</h2>
-            <p className="mt-1 text-sm text-[var(--muted)]">
-              Hari {pkg.competitionDay} - {branchLabel(pkg.competitionBranch)} -
-              Peserta {pkg.participantDisplayNo}:{" "}
-              {pkg.questions.filter((item) => item.assessment).length}/
-              {pkg.questions.length} soal sudah dievaluasi.
+            <h2 className="text-xl font-bold">Paket selesai</h2>
+            <p className="mt-1 text-[var(--muted)]">
+              {packageLabel}: {fluentCount} dari {pkg.questions.length} soal
+              lancar.
             </p>
           </div>
-          <Button
-            onClick={loadPackage}
-            disabled={pendingAction === "package" || pendingAssessmentCount > 0}
-          >
-            {pendingAction === "package" ? "Memuat..." : "Paket berikutnya"}
-          </Button>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Button
+              onClick={loadPackage}
+              disabled={
+                pendingAction === "package" || pendingAssessmentCount > 0
+              }
+            >
+              {pendingAction === "package" ? "Memuat..." : "Paket berikutnya"}
+            </Button>
+            {fluentCount < pkg.questions.length ? (
+              <ButtonLink href="/evaluation" variant="secondary">
+                Latih yang belum lancar
+              </ButtonLink>
+            ) : null}
+          </div>
         </Card>
       ) : (
-        <Card className="grid gap-5">
-          <div>
-            <p className="text-sm font-medium text-[var(--muted)]">
-              Hari {pkg.competitionDay} - {branchLabel(pkg.competitionBranch)} -
-              Peserta {pkg.participantDisplayNo}
-            </p>
-          </div>
-          <div className="grid grid-cols-4 gap-2" aria-label="Pertanyaan">
-            {pkg.questions.map((item, index) => (
-              <button
-                key={item.id}
-                type="button"
-                disabled={
-                  questionActionsBusy ||
-                  (index !== activeIndex && !canSwitchQuestion)
-                }
-                aria-label={
-                  index !== activeIndex && !canSwitchQuestion
-                    ? `Soal ${item.order} - buka seluruh ayat soal saat ini dahulu`
-                    : `Soal ${item.order}`
-                }
-                onClick={() => {
-                  activeQuestionIdRef.current = item.id;
-                  setActiveIndex(index);
-                }}
-                className={`rounded-md border px-3 py-2 text-sm transition disabled:cursor-not-allowed disabled:opacity-55 ${
-                  index === activeIndex
-                    ? "border-[var(--primary)] bg-emerald-50"
-                    : item.assessment
-                      ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                      : "border-[var(--border)] bg-white"
-                }`}
-              >
-                {item.order}
-              </button>
-            ))}
-          </div>
+        <div className="grid gap-4">
+          <p className="text-sm font-medium text-[var(--muted)]">
+            {packageLabel}
+          </p>
+          <QuestionTabs
+            questions={pkg.questions}
+            activeIndex={activeIndex}
+            busy={questionActionsBusy}
+            canSwitch={canSwitchQuestion}
+            onSelect={(index) => {
+              activeQuestionIdRef.current = pkg.questions[index]?.id ?? null;
+              setActiveIndex(index);
+            }}
+          />
           <QuestionPanel
             key={question.id}
             question={question}
@@ -507,131 +445,98 @@ export function StqhnApp({
             onRevealAll={revealAll}
             onAssess={assess}
           />
-        </Card>
+        </div>
       )}
 
-      <Card>
-        <div className="flex items-center gap-2">
-          <History aria-hidden className="h-5 w-5 text-[var(--primary)]" />
-          <h2 className="font-semibold">Riwayat STQHN 2025</h2>
-        </div>
+      <section className="grid gap-4 border-t border-[var(--border)] pt-6">
+        <h2 className="text-lg font-bold">Riwayat STQHN 2025</h2>
+        <StatRow
+          items={[
+            {
+              label: "Sudah dicoba",
+              value: `${summary.attemptedCount}/${summary.totalQuestions}`
+            },
+            { label: "Lancar", value: summary.correctCount },
+            { label: "Belum lancar", value: summary.missedCount }
+          ]}
+        />
         {history.items.length === 0 ? (
-          <p className="mt-2 text-sm text-[var(--muted)]">
-            Belum ada soal STQHN yang dinilai.
+          <p className="text-[var(--muted)]">
+            Belum ada soal yang dinilai. Hasil latihan akan muncul di sini.
           </p>
         ) : (
-          <div className="mt-3 grid gap-4">
-            {history.items.map((historyPackage) => (
-              <div
-                key={historyPackage.packageId}
-                className="overflow-hidden rounded-md border border-[var(--border)]"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-100 px-4 py-3">
-                  <div>
-                    <p className="font-semibold">
-                      Paket Peserta {historyPackage.participantDisplayNo}
-                    </p>
-                    <p className="text-xs text-[var(--muted)]">
-                      Hari {historyPackage.competitionDay} -{" "}
-                      {branchLabel(historyPackage.competitionBranch)} -{" "}
-                      {historyPackage.questions.length}/4 soal dinilai
-                    </p>
-                  </div>
-                  <p className="text-xs text-[var(--muted)]">
-                    {new Date(historyPackage.latestAssessedAt).toLocaleString(
-                      "id-ID"
-                    )}
-                  </p>
-                </div>
-                <div className="grid divide-y divide-[var(--border)]">
-                  {historyPackage.questions.map((item) => (
-                    <div key={item.questionId} className="bg-white p-4 text-sm">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-xs font-medium text-[var(--muted)]">
-                          Soal {item.questionOrder} - {item.questionCode} -{" "}
-                          {item.passageRange}
-                        </span>
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                            item.assessment === "CORRECT"
-                              ? "bg-emerald-100 text-emerald-900"
-                              : "bg-amber-100 text-amber-900"
-                          }`}
-                        >
-                          {assessmentLabel(item.assessment)}
-                        </span>
-                      </div>
-                      <p
-                        className="quran-text mt-2 text-right text-base"
-                        translate="no"
-                        lang="ar"
-                        dir="rtl"
-                      >
-                        {item.fragmentText}
-                      </p>
-                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-xs text-[var(--muted)]">
-                          {item.assessment !== "CORRECT" ? (
-                            <>
-                              {formatAssessmentPerformance(
-                                item.belCount,
-                                item.tuntunCount
-                              )}{" "}
-                              -{" "}
-                            </>
-                          ) : null}
-                          {new Date(item.assessedAt).toLocaleString("id-ID")}
-                        </p>
-                        <a
-                          href={item.sourceVideoUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-xs font-medium text-[var(--primary)] hover:underline"
-                        >
-                          <Video aria-hidden className="h-3.5 w-3.5" />
-                          Lihat Video Sumber
-                        </a>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+          history.items.map((historyPackage) => (
+            <Card key={historyPackage.packageId} className="p-0 md:p-0">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 border-b border-[var(--border)] px-4 py-3">
+                <h3 className="font-semibold">
+                  Peserta {historyPackage.participantDisplayNo}, hari{" "}
+                  {historyPackage.competitionDay},{" "}
+                  {branchLabel(historyPackage.competitionBranch)}
+                </h3>
+                <p className="text-sm text-[var(--muted)]">
+                  {historyPackage.questions.length}/4 soal dinilai
+                </p>
               </div>
-            ))}
-          </div>
+              <ul className="divide-y divide-[var(--border)]">
+                {historyPackage.questions.map((item) => (
+                  <li key={item.questionId} className="px-4 py-3 text-sm">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold">
+                        Soal {item.questionOrder}
+                      </span>
+                      <ResultBadge assessment={item.assessment} />
+                      {item.assessment !== "CORRECT" ? (
+                        <span className="text-xs text-[var(--muted)]">
+                          {formatAssessmentPerformance(
+                            item.belCount,
+                            item.tuntunCount
+                          )}
+                        </span>
+                      ) : null}
+                    </div>
+                    <p
+                      className="quran-text mt-1 text-right text-2xl"
+                      translate="no"
+                      lang="ar"
+                      dir="rtl"
+                    >
+                      {item.fragmentText}
+                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-x-4 text-xs text-[var(--muted)]">
+                      <span>
+                        {item.passageRange} ({item.questionCode}), dinilai{" "}
+                        {new Date(item.assessedAt).toLocaleString("id-ID", {
+                          dateStyle: "medium",
+                          timeStyle: "short"
+                        })}
+                      </span>
+                      <a
+                        href={item.sourceVideoUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex min-h-11 items-center gap-1 font-semibold text-[var(--primary)] hover:underline"
+                      >
+                        Lihat video sumber
+                        <ExternalLink aria-hidden className="size-3.5" />
+                      </a>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          ))
         )}
         {history.nextCursor ? (
           <Button
             variant="secondary"
-            className="mt-3"
+            className="justify-self-start"
             disabled={loadingMoreHistory}
             onClick={loadMoreHistory}
           >
             {loadingMoreHistory ? "Memuat..." : "Muat lebih banyak"}
           </Button>
         ) : null}
-      </Card>
-    </div>
-  );
-}
-
-function Metric({
-  icon: Icon,
-  label,
-  value,
-  className = ""
-}: {
-  icon: typeof Trophy;
-  label: string;
-  value: number;
-  className?: string;
-}) {
-  return (
-    <div className={`grid gap-1 ${className}`}>
-      <div className="flex items-center gap-1.5 text-xs text-[var(--muted)]">
-        <Icon aria-hidden className="h-3.5 w-3.5" />
-        {label}
-      </div>
-      <p className="text-xl font-semibold">{value}</p>
+      </section>
     </div>
   );
 }
@@ -655,136 +560,68 @@ function QuestionPanel({
 }) {
   const [audioReplayKey, setAudioReplayKey] = useState(0);
   const [showTextFallback, setShowTextFallback] = useState(false);
-  const questionComplete = question.assessment !== null;
-  const reveal = question.reveal;
-  const assessmentOpen = reveal.isComplete;
-  const revealButtonLabel =
-    pendingAction === "reveal"
-      ? "Membuka..."
-      : reveal.revealedAyahCount === 0
-        ? "Lihat Ayat Pertama"
-        : "Lihat Ayat Berikutnya";
+  const barButtonClass =
+    "flex min-h-11 flex-1 items-center justify-center gap-2 px-3 text-sm font-semibold text-[#e2f0ea] transition-colors hover:bg-white/10 focus-visible:-outline-offset-3 disabled:cursor-not-allowed disabled:opacity-55";
 
   return (
-    <div className="grid gap-5 tasmiq-panel-enter">
-      <div className="grid gap-3 rounded-md border border-[var(--border)] bg-slate-950 p-3 text-white">
-        <div className="aspect-video min-h-[200px] w-full overflow-hidden rounded bg-black">
-          <iframe
-            key={`${question.id}-${audioReplayKey}`}
-            className="h-full w-full"
-            src={youtubeEmbedUrl(question.audio)}
-            title={`Rekaman soal STQHN nomor ${question.order}`}
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-            referrerPolicy="strict-origin-when-cross-origin"
-            allowFullScreen
-          />
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm text-slate-200">
-            Putar rekaman soal, lalu lanjutkan bacaannya dari hafalan.
-          </p>
-          <Button
+    <div className="grid gap-4 tasmiq-panel-enter">
+      <section className="overflow-hidden rounded-lg bg-[#123f32] text-white">
+        <iframe
+          key={`${question.id}-${audioReplayKey}`}
+          className="aspect-video min-h-[200px] w-full bg-black"
+          src={youtubeEmbedUrl(question.audio)}
+          title={`Rekaman soal STQHN nomor ${question.order}`}
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          referrerPolicy="strict-origin-when-cross-origin"
+          allowFullScreen
+        />
+        <p className="px-4 py-3 text-sm text-[#c5ded4]">
+          Putar rekaman soal, lalu lanjutkan bacaannya dari hafalan.
+        </p>
+        <div className="flex divide-x divide-white/15 border-t border-white/15">
+          <button
             type="button"
-            variant="secondary"
+            className={barButtonClass}
+            onClick={() => setShowTextFallback((current) => !current)}
+            aria-expanded={showTextFallback}
+          >
+            <FileText aria-hidden className="size-4" />
+            {showTextFallback ? "Sembunyikan teks" : "Lihat teks soal"}
+          </button>
+          <button
+            type="button"
+            className={barButtonClass}
             onClick={() => setAudioReplayKey((current) => current + 1)}
-            disabled={questionComplete}
+            disabled={question.assessment !== null}
           >
-            <RotateCcw aria-hidden className="h-4 w-4" /> Putar ulang
-          </Button>
+            <RotateCcw aria-hidden className="size-4" /> Putar ulang
+          </button>
         </div>
-      </div>
-      <div className="grid gap-2">
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={() => setShowTextFallback((current) => !current)}
-          aria-expanded={showTextFallback}
-        >
-          <FileText aria-hidden className="h-4 w-4" />
-          {showTextFallback ? "Sembunyikan teks soal" : "Tampilkan teks soal"}
-        </Button>
-        {showTextFallback ? (
-          <div
-            className="quran-text min-h-44 rounded-md bg-[#fbfaf4] p-5 text-right text-4xl leading-loose md:text-5xl"
-            translate="no"
-            lang="ar"
-            dir="rtl"
-          >
-            {question.fragmentText}
-            <span aria-hidden className="text-[var(--accent)]">
-              {" "}
-              ...
-            </span>
-          </div>
-        ) : null}
-      </div>
-      {questionComplete ? (
-        <div className="rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
-          Soal ini sudah dievaluasi: {assessmentLabel(question.assessment)}
-          {question.assessment !== "CORRECT"
-            ? " - otomatis masuk ke Evaluasi Latihan untuk dicoba lagi."
-            : ""}
+      </section>
+      {showTextFallback ? (
+        <div className="mushaf-sheet tasmiq-panel-enter">
+          <PromptText text={question.fragmentText} />
         </div>
       ) : null}
-      {pendingAssessment ? (
-        <div className="rounded-md bg-slate-50 p-3 text-sm text-[var(--muted)]">
-          Menyimpan evaluasi...
-        </div>
+      {question.assessment ? (
+        <p className="flex items-center gap-2 text-sm">
+          Sudah dinilai <ResultBadge assessment={question.assessment} />
+        </p>
       ) : null}
-      {reveal.verses.length > 0 ? (
-        <div className="grid gap-3 rounded-md border border-[var(--border)] p-4 tasmiq-panel-enter">
-          <p className="text-sm text-[var(--muted)]">
-            Ayat {reveal.revealedAyahCount}/{reveal.totalAyahCount} terbuka
-            {reveal.isComplete ? " - halaman ini selesai" : ""}
-          </p>
-          {reveal.verses.map((verse) => (
-            <div key={verse.verseKey} className="grid gap-1">
-              <p className="text-xs text-[var(--muted)]">
-                {verse.surah} - {verse.verseKey} - Juz {verse.juz} - Halaman{" "}
-                {verse.page}
-              </p>
-              <p
-                className="quran-text text-right text-3xl"
-                translate="no"
-                lang="ar"
-                dir="rtl"
-              >
-                {verse.text}
-              </p>
-            </div>
-          ))}
-        </div>
-      ) : null}
-      {!reveal.isComplete ? (
-        <div className="grid gap-2 sm:grid-cols-2">
-          <Button
-            onClick={onRevealNext}
-            disabled={!canUseQuestionActions || reveal.isComplete}
-          >
-            <Eye aria-hidden className="h-4 w-4" /> {revealButtonLabel}
-          </Button>
-          <Button
-            variant="secondary"
-            onClick={onRevealAll}
-            disabled={!canUseQuestionActions || reveal.isComplete}
-          >
-            <FastForward aria-hidden className="h-4 w-4" />{" "}
-            {pendingAction === "reveal-all"
-              ? "Membuka semua ayat..."
-              : "Soal selesai dijawab"}
-          </Button>
-        </div>
-      ) : null}
-      {assessmentOpen ? (
-        <div className="grid gap-3 rounded-md border border-[var(--border)] p-4 tasmiq-panel-enter">
-          <p className="text-sm font-medium">Evaluasi jawaban</p>
-          <p className="text-sm text-[var(--muted)]">
-            Hanya 0 bel dan 0 tuntun yang dianggap lancar. Jika ada kesalahan
-            atau tuntun, soal otomatis masuk ke Latihan Evaluasi.
-          </p>
-          <AssessmentForm onAssess={onAssess} pending={pendingAssessment} />
-        </div>
-      ) : null}
+      <AnswerPanel
+        reveal={question.reveal}
+        pending={
+          pendingAction === "reveal" || pendingAction === "reveal-all"
+            ? pendingAction
+            : null
+        }
+        disabled={!canUseQuestionActions}
+        assessed={question.assessment !== null}
+        assessPending={pendingAssessment}
+        onRevealNext={onRevealNext}
+        onRevealAll={onRevealAll}
+        onAssess={onAssess}
+      />
     </div>
   );
 }
