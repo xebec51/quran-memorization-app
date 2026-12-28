@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "prisma generate && next dev --webpack",
     "build": "prisma generate && next build --webpack",
-    "vercel-build": "prisma generate && prisma migrate deploy && next build --webpack",
+    "vercel-build": "prisma generate && npm run db:wait && prisma migrate deploy && next build --webpack",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
@@ -26,6 +26,7 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
+    "db:wait": "tsx scripts/wait-for-database.ts",
     "db:seed": "tsx prisma/seed.ts",
     "db:snapshot": "tsx scripts/db-snapshot.ts",
     "db:compare-snapshots": "tsx scripts/db-compare-snapshots.ts",
