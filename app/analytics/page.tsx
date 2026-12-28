@@ -1,11 +1,11 @@
-import Link from "next/link";
-import { BarChart3 } from "lucide-react";
+import { PageHeader } from "@/components/ui/page-header";
+import { StatRow } from "@/components/ui/stat-row";
+import { ButtonLink } from "@/components/ui/button";
+import { SignInPrompt } from "@/components/auth/sign-in-prompt";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getAnalytics } from "@/lib/memorization/analytics/service";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { assessmentClassificationLabel } from "@/lib/memorization/assessment";
-import type { RecallAssessment } from "@/lib/memorization/types";
+import { JUZ_BANDS } from "@/lib/memorization/cycle/constants";
 
 export const dynamic = "force-dynamic";
 
@@ -13,116 +13,144 @@ export default async function AnalyticsPage() {
   const user = await getCurrentUser();
   if (!user) {
     return (
-      <Card>
-        <p>Masuk untuk melihat analitik hafalan.</p>
-        <Link href="/login">
-          <Button className="mt-4">Masuk</Button>
-        </Link>
-      </Card>
+      <SignInPrompt
+        title="Analitik"
+        description="Masuk untuk melihat perkembangan hafalan Anda."
+      />
     );
   }
   const data = await getAnalytics(user.id);
+  const countOf = (assessment: string) =>
+    data.assessmentDistribution.find((item) => item.assessment === assessment)
+      ?.count ?? 0;
+  const fluent = countOf("CORRECT");
+  const assessed = fluent + countOf("MISSED");
+  const bands = data.bandPerformance.filter((band) => band.attempts > 0);
+
   return (
-    <div className="grid gap-4 pb-20">
-      <div className="flex items-center gap-2">
-        <BarChart3 aria-hidden className="h-6 w-6 text-[var(--primary)]" />
-        <h1 className="text-2xl font-semibold">Analitik</h1>
-      </div>
-      <div className="grid gap-3 md:grid-cols-5">
-        <Metric label="Mode" value={data.scopeLabel} />
-        <Metric label="Siklus" value={data.cycleNumber} />
-        <Metric
-          label="Halaman diuji"
-          value={`${data.pagesTested}/${data.targetPages}`}
-        />
-        <Metric
-          label="Paket selesai"
-          value={`${data.packagesCompleted}/${data.packagesPerCycle}`}
-        />
-        <Metric label="Total soal" value={data.totalQuestions} />
-      </div>
-      <div className="grid gap-4 md:grid-cols-2">
+    <div className="mx-auto grid max-w-3xl gap-8">
+      <PageHeader
+        title="Analitik"
+        description={`Siklus ${data.cycleNumber}, cakupan ${data.scopeLabel}.`}
+      />
+      <StatRow
+        items={[
+          {
+            label: "Halaman diuji",
+            value: `${data.pagesTested}/${data.targetPages}`
+          },
+          {
+            label: "Paket selesai",
+            value: `${data.packagesCompleted}/${data.packagesPerCycle}`
+          },
+          { label: "Total soal", value: data.totalQuestions }
+        ]}
+      />
+      {assessed === 0 ? (
         <Card>
-          <h2 className="font-semibold">Penilaian mandiri</h2>
-          <List
-            rows={data.assessmentDistribution.map((item) => [
-              assessmentLabel(item.assessment),
-              item.count
-            ])}
-            empty="Belum ada penilaian."
-          />
+          <h2 className="font-bold">Belum ada soal yang dinilai</h2>
+          <p className="mt-1 text-[var(--muted)]">
+            Selesaikan satu paket latihan untuk melihat bagian yang lancar dan
+            yang perlu diulang.
+          </p>
+          <ButtonLink href="/memorization" className="mt-4">
+            Buka latihan
+          </ButtonLink>
         </Card>
-        <Card>
-          <h2 className="font-semibold">Penggunaan petunjuk</h2>
-          <List
-            rows={data.hintUsage.map((item) => [
-              hintLabel(item.type),
-              item.count
-            ])}
-            empty="Belum ada petunjuk."
-          />
-        </Card>
-      </div>
-      <Card>
-        <h2 className="font-semibold">Kinerja per rentang juz</h2>
-        <div className="mt-3 grid gap-2">
-          {data.bandPerformance.map((band) => (
-            <div key={band.band} className="rounded-md bg-slate-50 p-3 text-sm">
-              Rentang {band.band}: {band.attempts} soal, {band.correct} lancar,{" "}
-              {band.hints} petunjuk
+      ) : (
+        <>
+          <section className="grid gap-4">
+            <h2 className="text-lg font-bold">Kelancaran</h2>
+            <FluencyBar label="Semua soal" fluent={fluent} total={assessed} />
+            <div className="grid gap-4 border-t border-[var(--border)] pt-4">
+              {/* The denominator here is every question given in the band,
+                  including ones not graded yet, so the copy says "soal". */}
+              {bands.map((band) => (
+                <FluencyBar
+                  key={band.band}
+                  label={JUZ_BANDS[band.band].label}
+                  fluent={band.correct}
+                  total={band.attempts}
+                />
+              ))}
             </div>
-          ))}
-        </div>
-      </Card>
-      <Card>
-        <h2 className="font-semibold">Halaman yang perlu perhatian</h2>
-        <List
-          rows={data.weakestPages.map((page) => [
-            `Halaman ${page.page}`,
-            `${page.attempts} percobaan · ${page.hints} petunjuk · ${page.misses} belum lancar`
-          ])}
-          empty="Butuh minimal dua percobaan per halaman untuk menghitung kelemahan."
-        />
-      </Card>
+          </section>
+          <section>
+            <h2 className="text-lg font-bold">Halaman yang perlu perhatian</h2>
+            {data.weakestPages.length === 0 ? (
+              <p className="mt-2 text-[var(--muted)]">
+                Muncul setelah ada halaman yang diuji dua kali atau lebih.
+              </p>
+            ) : (
+              <ul className="mt-3 divide-y divide-[var(--border)] rounded-lg border border-[var(--border)] bg-white">
+                {data.weakestPages.map((page) => (
+                  <li
+                    key={page.page}
+                    className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 px-4 py-2"
+                  >
+                    <span className="font-semibold">Halaman {page.page}</span>
+                    <span className="text-sm text-[var(--muted)]">
+                      {page.misses} dari {page.attempts} belum lancar
+                      {page.hints > 0 ? `, ${page.hints} petunjuk` : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+          {data.hintUsage.length > 0 ? (
+            <section>
+              <h2 className="text-lg font-bold">Penggunaan petunjuk</h2>
+              <ul className="mt-3 divide-y divide-[var(--border)] rounded-lg border border-[var(--border)] bg-white">
+                {data.hintUsage.map((item) => (
+                  <li
+                    key={item.type}
+                    className="flex min-h-12 items-center justify-between px-4"
+                  >
+                    <span>{hintLabel(item.type)}</span>
+                    <span className="font-semibold tabular-nums">
+                      {item.count}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+        </>
+      )}
     </div>
   );
 }
 
-function Metric({ label, value }: { label: string; value: string | number }) {
-  return (
-    <Card>
-      <p className="text-sm text-[var(--muted)]">{label}</p>
-      <p className="mt-2 text-2xl font-semibold">{value}</p>
-    </Card>
-  );
-}
-
-function List({
-  rows,
-  empty
+function FluencyBar({
+  label,
+  fluent,
+  total
 }: {
-  rows: [string, string | number][];
-  empty: string;
+  label: string;
+  fluent: number;
+  total: number;
 }) {
-  if (rows.length === 0)
-    return <p className="mt-2 text-sm text-[var(--muted)]">{empty}</p>;
+  const percent = total > 0 ? Math.round((fluent / total) * 100) : 0;
   return (
-    <ul className="mt-3 grid gap-2">
-      {rows.map(([label, value]) => (
-        <li
-          key={label}
-          className="flex justify-between gap-3 rounded-md bg-slate-50 p-3 text-sm"
-        >
-          <span>{label}</span>
-          <span className="font-medium">{value}</span>
-        </li>
-      ))}
-    </ul>
+    <div>
+      <div className="flex items-baseline justify-between gap-4">
+        <span className="font-medium">{label}</span>
+        <span className="text-sm tabular-nums text-[var(--muted)]">
+          {fluent} dari {total} soal lancar ({percent}%)
+        </span>
+      </div>
+      <div
+        aria-hidden
+        className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-[var(--border)]"
+      >
+        <div
+          className="h-full bg-[var(--primary)]"
+          style={{ width: `${percent}%` }}
+        />
+      </div>
+    </div>
   );
-}
-
-function assessmentLabel(value: string) {
-  return assessmentClassificationLabel(value as RecallAssessment);
 }
 
 function hintLabel(value: string) {
