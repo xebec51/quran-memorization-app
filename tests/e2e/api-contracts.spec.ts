@@ -24,13 +24,18 @@ test("public package DTO omits hidden answer metadata and allocation is POST-onl
   expect(Object.keys(question).sort()).toEqual([
     "assessment",
     "availableHints",
+    "belCount",
     "fragmentText",
     "hints",
     "id",
     "order",
     "reveal",
-    "totalQuestions"
+    "totalQuestions",
+    "tuntunCount"
   ]);
+  // The user's own grading counts, so empty until the question is graded.
+  expect(question.belCount).toBeNull();
+  expect(question.tuntunCount).toBeNull();
   expect(question).not.toHaveProperty("page");
   expect(question).not.toHaveProperty("juz");
   expect(question).not.toHaveProperty("surah");

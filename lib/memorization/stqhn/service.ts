@@ -49,7 +49,9 @@ const packageQuestionSelect = {
   revealedAyahCount: true,
   revealTotalAyahCount: true,
   revealedVersesJson: true,
-  assessment: { select: { assessment: true } },
+  assessment: {
+    select: { assessment: true, belCount: true, tuntunCount: true }
+  },
   stqhnQuestion: {
     select: {
       questionNoForParticipant: true,
@@ -104,7 +106,9 @@ function packageQuestionDto(
       verses: question.revealedVersesJson as unknown as RevealedAyah[]
     },
     assessment:
-      (question.assessment?.assessment as RecallAssessment | undefined) ?? null
+      (question.assessment?.assessment as RecallAssessment | undefined) ?? null,
+    belCount: question.assessment?.belCount ?? null,
+    tuntunCount: question.assessment?.tuntunCount ?? null
   };
 }
 

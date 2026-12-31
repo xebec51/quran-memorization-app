@@ -98,17 +98,18 @@ export function EvaluationApp({
   const revealLockRef = useRef(false);
   const revealAllLockRef = useRef(false);
   const randomLockRef = useRef(false);
-  const savedTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const attemptKeyRef = useRef<string>(crypto.randomUUID());
   const activeQuestionIdRef = useRef<string | null>(null);
   const sessionFocusRef = useRef<HTMLDivElement>(null);
   const focusQuestionIdRef = useRef<string | null>(null);
 
+  // Saving replaces a long answer with a short result, which can leave the
+  // page scrolled past it.
   useEffect(() => {
-    return () => {
-      if (savedTimeoutRef.current) clearTimeout(savedTimeoutRef.current);
-    };
-  }, []);
+    if (!justSaved) return;
+    sessionFocusRef.current?.scrollIntoView({ block: "nearest" });
+    sessionFocusRef.current?.focus({ preventScroll: true });
+  }, [justSaved]);
 
   useEffect(() => {
     if (
@@ -137,10 +138,6 @@ export function EvaluationApp({
   }, [session, sessionLoading]);
 
   async function selectQuestion(item: BankItem) {
-    if (savedTimeoutRef.current) {
-      clearTimeout(savedTimeoutRef.current);
-      savedTimeoutRef.current = null;
-    }
     activeQuestionIdRef.current = item.questionId;
     revealLockRef.current = false;
     revealAllLockRef.current = false;
@@ -322,12 +319,6 @@ export function EvaluationApp({
           belCount: attempt.belCount,
           tuntunCount: attempt.tuntunCount
         });
-        savedTimeoutRef.current = setTimeout(() => {
-          activeQuestionIdRef.current = null;
-          setSelectedId(null);
-          setSession(null);
-          setJustSaved(null);
-        }, 1200);
       }
     } catch (err) {
       if (activeQuestionIdRef.current === questionId) {
@@ -402,9 +393,15 @@ export function EvaluationApp({
     activeQuestionIdRef.current = null;
     setSelectedId(null);
     setSession(null);
+    setJustSaved(null);
     setSessionLoading(false);
     setSessionError(null);
   }
+
+  // A question that is still not fluent stays in the bank, so it does not
+  // count as a next one.
+  const hasNextQuestion =
+    bank.totalCount > (justSaved?.result === "CORRECT" ? 0 : 1);
 
   return (
     <div className="mx-auto grid max-w-3xl gap-6">
@@ -449,7 +446,7 @@ export function EvaluationApp({
                 variant="ghost"
                 aria-label="Tutup soal"
                 className="-mr-2 -mt-2 w-11 shrink-0 px-0"
-                disabled={submitPending || justSaved !== null}
+                disabled={submitPending}
                 onClick={closeSession}
               >
                 <X aria-hidden className="size-5" />
@@ -459,15 +456,30 @@ export function EvaluationApp({
             {sessionLoading || !session ? (
               <p className="text-sm text-[var(--muted)]">Memuat sesi...</p>
             ) : justSaved ? (
-              <p
-                role="status"
-                className="flex flex-wrap items-center gap-2 rounded-md bg-[var(--subtle)] p-4 text-sm"
-              >
-                Tersimpan <ResultBadge assessment={justSaved.result} />
-                <span className="text-[var(--muted)]">
-                  bel {justSaved.belCount}, tuntun {justSaved.tuntunCount}
-                </span>
-              </p>
+              <div className="grid gap-4">
+                <p
+                  role="status"
+                  className="flex flex-wrap items-center gap-2 rounded-md bg-[var(--subtle)] p-4 text-sm"
+                >
+                  Tersimpan <ResultBadge assessment={justSaved.result} />
+                  <span className="text-[var(--muted)]">
+                    bel {justSaved.belCount}, tuntun {justSaved.tuntunCount}
+                  </span>
+                </p>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  {hasNextQuestion ? (
+                    <Button
+                      onClick={selectRandomQuestion}
+                      disabled={randomPending}
+                    >
+                      {randomPending ? "Memuat..." : "Soal berikutnya"}
+                    </Button>
+                  ) : null}
+                  <Button variant="secondary" onClick={closeSession}>
+                    Selesai
+                  </Button>
+                </div>
+              </div>
             ) : (
               <>
                 <div className="mushaf-sheet">

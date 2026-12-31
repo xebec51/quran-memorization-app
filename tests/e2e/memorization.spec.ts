@@ -226,9 +226,46 @@ test("'Soal selesai dijawab' reveals everything and opens grading without manual
   ).toBeVisible();
 
   await submitBelTuntun(page, 0, 0);
+
+  // Miss question 2 and pass the rest, then check that the summary adds up
+  // and that evaluation waits for the user instead of closing by itself.
+  for (const order of [2, 3, 4]) {
+    await expect(
+      page.getByRole("heading", { name: `Soal ${order} dari 4` })
+    ).toBeVisible();
+    await finishButton.click();
+    await expect(page.getByText("Evaluasi jawaban")).toBeVisible();
+    if (order === 2) {
+      await page.getByRole("button", { name: "Tambah bel" }).click();
+      await page.getByRole("button", { name: "Tambah bel" }).click();
+      await page.getByRole("button", { name: "Tambah tuntun" }).click();
+      await page.getByRole("button", { name: "Simpan evaluasi" }).click();
+    } else {
+      await submitBelTuntun(page, 0, 0);
+    }
+  }
   await expect(
-    page.getByRole("heading", { name: "Latihan hafalan" })
+    page.getByRole("heading", { name: "Paket selesai" })
   ).toBeVisible();
+  await expect(page.getByText("3/4", { exact: true })).toBeVisible();
+  await expect(page.getByText(/2 bel • 1 tuntun/i)).toBeVisible();
+
+  const missed = page.getByRole("button", { name: /Latih soal belum lancar/ });
+  await expect(async () => {
+    await page.goto("/evaluation");
+    await expect(missed).toHaveCount(1, { timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  await missed.click();
+  await finishButton.click();
+  await submitBelTuntun(page, 0, 0);
+  await expect(page.getByText("bel 0, tuntun 0")).toBeVisible();
+  // It was the only question, so there is no next one to offer.
+  await expect(
+    page.getByRole("button", { name: "Soal berikutnya" })
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "Selesai", exact: true }).click();
+  await expect(missed).toHaveCount(0);
+  await expect(page.getByText("bel 0, tuntun 0")).toHaveCount(0);
 });
 
 /** Fills the bel/tuntun inputs and submits the assessment form. */

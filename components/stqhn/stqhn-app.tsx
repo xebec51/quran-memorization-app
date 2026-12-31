@@ -10,6 +10,7 @@ import { ResultBadge } from "@/components/ui/result-badge";
 import { StatRow } from "@/components/ui/stat-row";
 import { PromptText } from "@/components/quran/ayah-text";
 import { AnswerPanel } from "@/components/memorization/answer-panel";
+import { PackageResults } from "@/components/memorization/package-results";
 import { QuestionTabs } from "@/components/memorization/question-tabs";
 import { apiFetch } from "@/lib/client/api";
 import { formatAssessmentPerformance } from "@/lib/memorization/assessment";
@@ -43,6 +44,8 @@ type PackageQuestion = {
   };
   reveal: RevealProgress;
   assessment: Assessment | null;
+  belCount: number | null;
+  tuntunCount: number | null;
 };
 
 type PackageDto = {
@@ -291,7 +294,12 @@ export function StqhnApp({
         if (!current) return current;
         const nextQuestions = current.questions.map((item) =>
           item.id === data.questionId
-            ? { ...item, assessment: data.assessment }
+            ? {
+                ...item,
+                assessment: data.assessment,
+                belCount: data.belCount,
+                tuntunCount: data.tuntunCount
+              }
             : item
         );
         const nextComplete = nextQuestions.every((item) => item.assessment);
@@ -404,6 +412,7 @@ export function StqhnApp({
               lancar.
             </p>
           </div>
+          <PackageResults results={pkg.questions} />
           <div className="flex flex-col gap-2 sm:flex-row">
             <Button
               onClick={loadPackage}

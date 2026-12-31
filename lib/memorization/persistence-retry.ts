@@ -57,13 +57,16 @@ export function isRetryablePersistenceConflict(error: unknown) {
  * arrives in - @prisma/adapter-pg's DriverAdapterError exposes it at
  * `error.cause.originalCode` (or `error.cause.code`, depending on where
  * in the adapter the failure originated); a PrismaClientKnownRequestError
- * for a raw-SQL failure (P2010) carries it at `error.meta.code`.
+ * for a raw-SQL failure (P2010) carries that same DriverAdapterError at
+ * `error.meta.driverAdapterError`, or the bare code at `error.meta.code`.
  */
 function extractPostgresErrorCode(error: unknown): string | undefined {
   if (!error || typeof error !== "object") return undefined;
+  type AdapterCause = { originalCode?: string; code?: string };
   const maybe = error as {
-    cause?: { originalCode?: string; code?: string };
-    meta?: { code?: string };
+    cause?: AdapterCause;
+    meta?: { code?: string; driverAdapterError?: { cause?: AdapterCause } };
   };
-  return maybe.cause?.originalCode ?? maybe.cause?.code ?? maybe.meta?.code;
+  const cause = maybe.cause ?? maybe.meta?.driverAdapterError?.cause;
+  return cause?.originalCode ?? cause?.code ?? maybe.meta?.code;
 }

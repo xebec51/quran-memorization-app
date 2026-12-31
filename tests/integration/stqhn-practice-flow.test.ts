@@ -128,10 +128,29 @@ run(
       const first = await getOrAllocateStqhnPackage(userId);
       expect(first.state).toBe("IN_PROGRESS");
       expect(first.questions.length).toBeGreaterThan(0);
-      expect(first.questions[0]?.audio).toEqual({
-        videoId: "synthetic-flow",
-        startSeconds: 0,
-        endSeconds: 20
+      // The clip must come from the question's own source row and stop
+      // within 20 seconds, because the full recording contains the answer.
+      // Read the row back rather than hardcoding the synthetic video: with
+      // the real bank imported, a real package is usually the one picked.
+      const { stqhnQuestion: source } =
+        await prisma.memorizationQuestion.findUniqueOrThrow({
+          where: { id: first.questions[0].id },
+          select: {
+            stqhnQuestion: {
+              select: {
+                videoId: true,
+                timestampStartSec: true,
+                timestampEndSec: true
+              }
+            }
+          }
+        });
+      if (!source) throw new Error("allocated question has no STQHN source");
+      const latestEnd = source.timestampStartSec + 20;
+      expect(first.questions[0].audio).toEqual({
+        videoId: source.videoId,
+        startSeconds: source.timestampStartSec,
+        endSeconds: Math.min(source.timestampEndSec ?? latestEnd, latestEnd)
       });
       const resumed = await getOrAllocateStqhnPackage(userId);
       expect(resumed.id).toBe(first.id);

@@ -14,6 +14,7 @@ import {
   deriveAssessment
 } from "@/lib/memorization/assessment";
 import { AnswerPanel } from "./answer-panel";
+import { PackageResults } from "./package-results";
 import { QuestionTabs } from "./question-tabs";
 
 type Assessment = "CORRECT" | "PARTIAL" | "MISSED";
@@ -41,6 +42,8 @@ type Question = {
   fragmentText: string;
   reveal: RevealProgress;
   assessment: Assessment | null;
+  belCount: number | null;
+  tuntunCount: number | null;
 };
 
 type PromptAudioClip = {
@@ -307,7 +310,9 @@ export function MemorizationApp({
     const previousPackage = pkg;
     const previousIndex = activeIndex;
     const nextQuestions = pkg.questions.map((item) =>
-      item.id === assessedQuestion.id ? { ...item, assessment } : item
+      item.id === assessedQuestion.id
+        ? { ...item, assessment, belCount, tuntunCount }
+        : item
     );
     const nextPackageCompleted = nextQuestions.every((item) => item.assessment);
     const nextActiveId =
@@ -349,7 +354,12 @@ export function MemorizationApp({
               state: data.packageCompleted ? "COMPLETED" : current.state,
               questions: current.questions.map((item) =>
                 item.id === data.questionId
-                  ? { ...item, assessment: data.assessment }
+                  ? {
+                      ...item,
+                      assessment: data.assessment,
+                      belCount: data.belCount,
+                      tuntunCount: data.tuntunCount
+                    }
                   : item
               )
             }
@@ -431,21 +441,7 @@ export function MemorizationApp({
                 : " Sisanya tersimpan di Evaluasi untuk dilatih lagi."}
             </p>
           </div>
-          <ul className="divide-y divide-[var(--border)] border-y border-[var(--border)]">
-            {pkg.questions.map((item) => (
-              <li
-                key={item.id}
-                className="flex min-h-12 items-center justify-between gap-4"
-              >
-                <span className="shrink-0 text-sm font-medium">
-                  Soal {item.order}
-                </span>
-                {item.assessment ? (
-                  <ResultBadge assessment={item.assessment} />
-                ) : null}
-              </li>
-            ))}
-          </ul>
+          <PackageResults results={pkg.questions} />
           <div className="flex flex-col gap-2 sm:flex-row">
             <Button
               onClick={loadPackage}
