@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/db/prisma";
 import { measureServerTiming } from "@/lib/performance/timing";
@@ -59,7 +60,11 @@ export async function destroySession() {
   cookieStore.delete(sessionCookieName);
 }
 
-export async function getCurrentUser(): Promise<AuthUser | null> {
+/**
+ * Cached per page render: the header and the page both ask for the user, and
+ * two parallel lookups of an expired session would both try to delete it.
+ */
+export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
   return measureServerTiming("auth_session", async () => {
     const cookieStore = await cookies();
     const token = cookieStore.get(sessionCookieName)?.value;
@@ -111,7 +116,7 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
       name: session.user.name
     };
   });
-}
+});
 
 export async function requireUser() {
   const user = await getCurrentUser();

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
-import { PageHeader } from "@/components/ui/page-header";
+import { ProgressHeader } from "@/components/progress/progress-header";
 import { StatRow } from "@/components/ui/stat-row";
 import { ButtonLink } from "@/components/ui/button";
 import { SignInPrompt } from "@/components/auth/sign-in-prompt";
@@ -11,12 +11,12 @@ import { JUZ_BANDS } from "@/lib/memorization/cycle/constants";
 
 export const dynamic = "force-dynamic";
 
-export default async function AnalyticsPage() {
+export default async function ProgressPage() {
   const user = await getCurrentUser();
   if (!user) {
     return (
       <SignInPrompt
-        title="Analitik"
+        title="Progres"
         description="Masuk untuk melihat perkembangan hafalan Anda."
       />
     );
@@ -31,8 +31,8 @@ export default async function AnalyticsPage() {
 
   return (
     <div className="mx-auto grid max-w-3xl gap-8">
-      <PageHeader
-        title="Analitik"
+      <ProgressHeader
+        view="summary"
         description={`Siklus ${data.cycleNumber}, cakupan ${data.scopeLabel}.`}
       />
       <StatRow

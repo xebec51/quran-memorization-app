@@ -5,6 +5,7 @@ import { ChevronDown, FileText, Play, RotateCcw, Square } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ErrorAlert } from "@/components/ui/alert";
+import { CycleProgress } from "@/components/ui/cycle-progress";
 import { PageHeader } from "@/components/ui/page-header";
 import { ResultBadge } from "@/components/ui/result-badge";
 import { PromptText } from "@/components/quran/ayah-text";
@@ -541,11 +542,6 @@ function MemorizationHeader({
   disabled: boolean;
   onScopeChange: (scope: MemorizationScope) => void;
 }) {
-  const pagesTested = finiteNonNegative(pkg.cycle.pagesTested);
-  const targetPages = finiteNonNegative(pkg.cycle.targetPages);
-  const progress =
-    targetPages > 0 ? Math.min(100, (pagesTested / targetPages) * 100) : 0;
-
   return (
     <div className="grid gap-3">
       <div className="flex items-center justify-between gap-4">
@@ -583,26 +579,10 @@ function MemorizationHeader({
           />
         </label>
       </div>
-      {targetPages > 0 ? (
-        <div className="flex items-center gap-3">
-          <div
-            className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--border)]"
-            role="progressbar"
-            aria-label="Progres halaman dalam siklus"
-            aria-valuemin={0}
-            aria-valuemax={targetPages}
-            aria-valuenow={Math.min(pagesTested, targetPages)}
-          >
-            <div
-              className="h-full rounded-full bg-[var(--primary)] transition-[width]"
-              style={{ width: `${progress}%` }}
-            />
-          </div>
-          <span className="text-xs tabular-nums text-[var(--muted)]">
-            {pagesTested} dari {targetPages} halaman
-          </span>
-        </div>
-      ) : null}
+      <CycleProgress
+        pagesTested={finiteNonNegative(pkg.cycle.pagesTested)}
+        targetPages={finiteNonNegative(pkg.cycle.targetPages)}
+      />
     </div>
   );
 }

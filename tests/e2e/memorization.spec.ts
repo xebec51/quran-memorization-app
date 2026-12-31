@@ -151,13 +151,24 @@ test("critical memorization flow", async ({
     })
   ).toHaveCount(2);
 
-  await page.goto("/analytics");
-  await expect(page.getByRole("heading", { name: "Analitik" })).toBeVisible();
-
-  await page.goto("/history");
+  // Signed in, the home page sums up where the user left off.
+  await page.goto("/");
+  await expect(cycleProgress).toHaveAttribute("aria-valuenow", "4");
+  await expect(page.getByText(/^2 soal belum lancar/)).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Riwayat Latihan" })
+    page.getByRole("link", { name: "Lanjutkan latihan" })
   ).toBeVisible();
+  await expect(
+    page.getByRole("banner").getByRole("link", { name: "Profil" })
+  ).toBeVisible();
+
+  await page.goto("/progress");
+  await expect(page.getByRole("heading", { name: "Progres" })).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "Tampilan progres" })
+    .getByRole("link", { name: "Riwayat" })
+    .click();
+  await expect(page).toHaveURL(/\/progress\/history$/);
   await expect(page.getByText("Selesai")).toBeVisible();
 
   // Opening a history entry reveals the fragment and the full answer for

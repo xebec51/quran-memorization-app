@@ -1,7 +1,7 @@
 import { ChevronDown } from "lucide-react";
 import { AyahFlow, PromptText } from "@/components/quran/ayah-text";
 import { ButtonLink } from "@/components/ui/button";
-import { PageHeader } from "@/components/ui/page-header";
+import { ProgressHeader } from "@/components/progress/progress-header";
 import { ResultBadge } from "@/components/ui/result-badge";
 import { SignInPrompt } from "@/components/auth/sign-in-prompt";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -33,8 +33,8 @@ export default async function HistoryPage({
 
   return (
     <div className="mx-auto grid max-w-3xl gap-5">
-      <PageHeader
-        title="Riwayat Latihan"
+      <ProgressHeader
+        view="history"
         description="Buka satu soal untuk melihat kembali ayatnya."
       />
       {history.items.length === 0 ? (
@@ -131,7 +131,7 @@ export default async function HistoryPage({
         // appending list, like components/evaluation/evaluation-app.tsx's
         // loadMoreHistory, which this page deliberately is not.
         <ButtonLink
-          href={`/history?cursor=${encodeURIComponent(history.nextCursor)}`}
+          href={`/progress/history?cursor=${encodeURIComponent(history.nextCursor)}`}
           variant="secondary"
           className="justify-self-start"
         >

@@ -71,6 +71,21 @@ const bankQuestionSelect = {
   assessment: { select: { assessment: true } }
 } satisfies Prisma.MemorizationQuestionSelect;
 
+function evaluationBankWhere(userId: string) {
+  return {
+    userId,
+    assessment: { assessment: { in: ["MISSED", "PARTIAL"] } },
+    evaluationClearedAt: null
+  } satisfies Prisma.MemorizationQuestionWhereInput;
+}
+
+/** How many questions getEvaluationBank would list in total. */
+export async function countEvaluationBank(userId: string) {
+  return prisma.memorizationQuestion.count({
+    where: evaluationBankWhere(userId)
+  });
+}
+
 /**
  * Evaluation-eligible = the question's current (latest, main-cycle)
  * assessment is MISSED or PARTIAL, AND its most recent evaluation
@@ -97,11 +112,7 @@ export async function getEvaluationBank(
   limit: number
 ): Promise<EvaluationBankPage> {
   return measureServerTiming("evaluation_bank", async () => {
-    const where = {
-      userId,
-      assessment: { assessment: { in: ["MISSED", "PARTIAL"] } },
-      evaluationClearedAt: null
-    } satisfies Prisma.MemorizationQuestionWhereInput;
+    const where = evaluationBankWhere(userId);
 
     const [page, totalCount] = await Promise.all([
       paginateByCursor(

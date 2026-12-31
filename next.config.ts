@@ -32,6 +32,13 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   typedRoutes: true,
   allowedDevOrigins: ["127.0.0.1", "127.0.0.1:3210"],
+  // Analitik and Riwayat became the two views of Progres.
+  async redirects() {
+    return [
+      { source: "/analytics", destination: "/progress", permanent: false },
+      { source: "/history", destination: "/progress/history", permanent: false }
+    ];
+  },
   async headers() {
     if (process.env.NODE_ENV !== "production") return [];
     return [{ source: "/:path*", headers: securityHeaders }];

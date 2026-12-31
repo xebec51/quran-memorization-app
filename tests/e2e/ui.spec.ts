@@ -61,14 +61,23 @@ test("navigation marks the current page and reaches every section", async ({
     "aria-current",
     "page"
   );
-  if (mobile) {
-    const more = nav.getByRole("button", { name: "Lainnya" });
-    await more.click();
-    await expect(nav.getByRole("link", { name: "Riwayat" })).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(nav.getByRole("link", { name: "Riwayat" })).toHaveCount(0);
-    await more.click();
-  }
-  await nav.getByRole("link", { name: "Riwayat" }).click();
-  await expect(page).toHaveURL(/\/history$/);
+  await nav.getByRole("link", { name: "Progres" }).click();
+  await expect(page).toHaveURL(/\/progress$/);
+  await expect(nav.getByRole("link", { name: "Progres" })).toHaveAttribute(
+    "aria-current",
+    "page"
+  );
+
+  // A guest signs in from the header, on any screen size.
+  await page.getByRole("banner").getByRole("link", { name: "Masuk" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+});
+
+test("the former analytics and history addresses still work", async ({
+  page
+}) => {
+  await page.goto("/analytics");
+  await expect(page).toHaveURL(/\/progress$/);
+  await page.goto("/history?cursor=abc");
+  await expect(page).toHaveURL(/\/progress\/history\?cursor=abc$/);
 });
