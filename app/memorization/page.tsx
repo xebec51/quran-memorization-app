@@ -1,8 +1,10 @@
+import type { Metadata } from "next";
 import { SignInPrompt } from "@/components/auth/sign-in-prompt";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getCurrentPackage } from "@/lib/memorization/service";
 import { MemorizationApp } from "@/components/memorization/memorization-app";
 
+export const metadata: Metadata = { title: "Latihan" };
 export const dynamic = "force-dynamic";
 
 export default async function MemorizationPage() {

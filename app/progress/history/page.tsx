@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { ChevronDown } from "lucide-react";
 import { AyahFlow, PromptText } from "@/components/quran/ayah-text";
 import { ButtonLink } from "@/components/ui/button";
@@ -9,6 +10,7 @@ import { getPackageHistory } from "@/lib/memorization/history/service";
 import { Card } from "@/components/ui/card";
 import { formatAssessmentPerformance } from "@/lib/memorization/assessment";
 
+export const metadata: Metadata = { title: "Riwayat Latihan" };
 export const dynamic = "force-dynamic";
 
 const PAGE_SIZE = 20;

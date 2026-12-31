@@ -1,6 +1,9 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { AuthForm } from "@/components/auth/auth-form";
 import { authFormErrorMessage } from "@/lib/auth/form-error";
+
+export const metadata: Metadata = { title: "Buat Akun" };
 
 export default async function RegisterPage({
   searchParams

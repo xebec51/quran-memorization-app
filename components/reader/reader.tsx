@@ -242,7 +242,7 @@ export function Reader({ chapters }: { chapters: Chapter[] }) {
           </div>
         ) : data ? (
           <p className="text-[var(--muted)]">
-            Data Quran belum tersedia. Jalankan `npm run quran:sync`.
+            Bacaan ini belum bisa ditampilkan. Coba lagi nanti.
           </p>
         ) : loading ? (
           <div role="status" className="mushaf-sheet min-h-96">

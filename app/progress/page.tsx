@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { ProgressHeader } from "@/components/progress/progress-header";
@@ -9,6 +10,7 @@ import { getAnalytics } from "@/lib/memorization/analytics/service";
 import { Card } from "@/components/ui/card";
 import { JUZ_BANDS } from "@/lib/memorization/cycle/constants";
 
+export const metadata: Metadata = { title: "Progres" };
 export const dynamic = "force-dynamic";
 
 export default async function ProgressPage() {
