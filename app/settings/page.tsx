@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -5,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/card";
 
+export const metadata: Metadata = { title: "Profil" };
 export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {

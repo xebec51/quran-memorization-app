@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { SignInPrompt } from "@/components/auth/sign-in-prompt";
 import { getCurrentUser } from "@/lib/auth/session";
 import {
@@ -7,6 +8,7 @@ import {
 } from "@/lib/memorization/evaluation/service";
 import { EvaluationApp } from "@/components/evaluation/evaluation-app";
 
+export const metadata: Metadata = { title: "Evaluasi" };
 export const dynamic = "force-dynamic";
 
 const PAGE_SIZE = 20;

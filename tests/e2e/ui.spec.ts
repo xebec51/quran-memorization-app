@@ -1,5 +1,33 @@
 import { expect, test } from "@playwright/test";
 
+test("every page has its own tab title", async ({ page }) => {
+  for (const [path, title] of [
+    ["/memorization", "Latihan"],
+    ["/evaluation", "Evaluasi"],
+    ["/stqhn", "STQHN 2025"],
+    ["/reader", "Mushaf"],
+    ["/progress", "Progres"],
+    ["/progress/history", "Riwayat Latihan"],
+    ["/login", "Masuk"],
+    ["/register", "Buat Akun"]
+  ]) {
+    await page.goto(path);
+    await expect(page).toHaveTitle(`${title} · Tasmiq`);
+  }
+});
+
+test("mushaf explains missing text without technical instructions", async ({
+  page
+}) => {
+  await page.route("**/api/reader?*", (route) =>
+    route.fulfill({ json: { data: { mode: "page", value: 1, verses: [] } } })
+  );
+  await page.goto("/reader");
+  await expect(
+    page.getByText("Bacaan ini belum bisa ditampilkan. Coba lagi nanti.")
+  ).toBeVisible();
+});
+
 test("mushaf opens on the last page read and steps between pages", async ({
   page
 }) => {
