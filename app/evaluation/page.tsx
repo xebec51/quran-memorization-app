@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { SignInPrompt } from "@/components/auth/sign-in-prompt";
 import { getCurrentUser } from "@/lib/auth/session";
 import {
   getEvaluationBank,
@@ -6,8 +6,6 @@ import {
   getEvaluationSummary
 } from "@/lib/memorization/evaluation/service";
 import { EvaluationApp } from "@/components/evaluation/evaluation-app";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 
 export const dynamic = "force-dynamic";
 
@@ -17,15 +15,10 @@ export default async function EvaluationPage() {
   const user = await getCurrentUser();
   if (!user) {
     return (
-      <Card>
-        <h1 className="text-2xl font-semibold">Latihan Evaluasi</h1>
-        <p className="mt-2 text-[var(--muted)]">
-          Masuk untuk berlatih soal yang belum lancar.
-        </p>
-        <Link href="/login">
-          <Button className="mt-4">Masuk</Button>
-        </Link>
-      </Card>
+      <SignInPrompt
+        title="Latihan Evaluasi"
+        description="Masuk untuk melatih ulang soal yang belum lancar."
+      />
     );
   }
 

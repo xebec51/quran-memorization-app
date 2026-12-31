@@ -2,54 +2,82 @@
 
 :root {
   color-scheme: light;
-  --background: #f8faf7;
-  --foreground: #1d241f;
-  --muted: #617166;
+  /* Halaman aplikasi netral-dingin supaya lembar mushaf menonjol. */
+  --background: #eff4f2;
+  --foreground: #14241e;
+  --muted: #51645b;
   --card: #ffffff;
-  --border: #d9e2dc;
+  --subtle: #f5f8f6;
+  --border: #d3ded8;
   --primary: #0f6b4f;
+  --primary-soft: #e2f0ea;
   --primary-foreground: #ffffff;
-  --accent: #d99832;
+  --accent: #c98a22;
   --danger: #b42318;
+  --danger-soft: #fdf0ee;
+  /* Hasil penilaian. */
+  --fluent: #0b5a42;
+  --fluent-soft: #dcefe6;
+  --review: #7d4a05;
+  --review-soft: #fbeccb;
+  /* Lembar mushaf: kertas dan garis bingkai. */
+  --sheet: #fdfcf5;
+  --sheet-rule: #7fae9d;
+  --sheet-mark: #0f6b4f;
+  --nav-height: 0px;
 }
 
-* {
-  box-sizing: border-box;
+@media (max-width: 767px) {
+  :root {
+    --nav-height: calc(3.75rem + env(safe-area-inset-bottom));
+  }
 }
 
-html {
-  scroll-behavior: smooth;
-}
+/* In the base layer so Tailwind utilities on links and buttons win. */
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
 
-body {
-  margin: 0;
-  min-height: 100vh;
-  background: var(--background);
-  color: var(--foreground);
-  font-family:
-    Inter,
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    sans-serif;
-}
+  html {
+    scroll-behavior: smooth;
+  }
 
-a {
-  color: inherit;
-  text-decoration: none;
-}
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--background);
+    color: var(--foreground);
+    font-family:
+      var(--font-ui),
+      ui-sans-serif,
+      system-ui,
+      -apple-system,
+      BlinkMacSystemFont,
+      "Segoe UI",
+      sans-serif;
+  }
 
-button,
-input,
-select {
-  font: inherit;
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  button,
+  input,
+  select {
+    font: inherit;
+  }
+
+  button,
+  summary {
+    touch-action: manipulation;
+  }
 }
 
 :focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--accent) 80%, white);
-  outline-offset: 3px;
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .quran-text {
@@ -61,15 +89,51 @@ select {
   letter-spacing: 0;
 }
 
-/* The stepper buttons replace the browser's own number spinners. */
-.tasmiq-count {
-  appearance: textfield;
+/*
+ * Lembar mushaf: garis ganda seperti bingkai halaman mushaf cetak. Hanya
+ * dipakai untuk teks Quran, supaya kertas selalu berarti "ini ayat".
+ */
+.mushaf-sheet {
+  background: var(--sheet);
+  border: 1px solid var(--sheet-rule);
+  border-radius: 4px;
+  outline: 1px solid var(--sheet-rule);
+  outline-offset: -5px;
+  padding: 1.25rem 1.125rem;
 }
 
-.tasmiq-count::-webkit-inner-spin-button,
-.tasmiq-count::-webkit-outer-spin-button {
-  appearance: none;
-  margin: 0;
+@media (min-width: 768px) {
+  .mushaf-sheet {
+    padding: 1.75rem 2rem;
+  }
+}
+
+.ayah-flow {
+  text-align: justify;
+  text-align-last: start;
+}
+
+.ayah-mark {
+  color: var(--sheet-mark);
+  white-space: nowrap;
+}
+
+/* Ayat yang baru saja dibuka ditandai, lalu tandanya memudar. */
+.ayah-new {
+  border-radius: 4px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  animation: ayah-new 1.8s ease-out;
+}
+
+@keyframes ayah-new {
+  0%,
+  40% {
+    background: var(--primary-soft);
+  }
+  100% {
+    background: transparent;
+  }
 }
 
 .tasmiq-panel-enter {
@@ -112,5 +176,10 @@ select {
 
   .tasmiq-audio-active {
     animation: none;
+  }
+
+  .ayah-new {
+    animation: none;
+    background: var(--primary-soft);
   }
 }

@@ -9,11 +9,14 @@ export default async function LoginPage({
 }) {
   const { error } = await searchParams;
   return (
-    <div className="pb-20">
+    <div className="mx-auto max-w-md md:py-6">
       <AuthForm mode="login" error={authFormErrorMessage(error)} />
-      <p className="mt-4 text-center text-sm text-[var(--muted)]">
+      <p className="mt-6 text-center text-sm text-[var(--muted)]">
         Belum punya akun?{" "}
-        <Link className="font-medium text-[var(--primary)]" href="/register">
+        <Link
+          className="font-semibold text-[var(--primary)] underline underline-offset-4"
+          href="/register"
+        >
           Daftar
         </Link>
       </p>

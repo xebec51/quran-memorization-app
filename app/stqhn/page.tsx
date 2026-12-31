@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { SignInPrompt } from "@/components/auth/sign-in-prompt";
 import { getCurrentUser } from "@/lib/auth/session";
 import {
   getCurrentStqhnPackage,
@@ -6,8 +6,6 @@ import {
   getStqhnSummary
 } from "@/lib/memorization/stqhn/service";
 import { StqhnApp } from "@/components/stqhn/stqhn-app";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 
 export const dynamic = "force-dynamic";
 
@@ -17,15 +15,10 @@ export default async function StqhnPage() {
   const user = await getCurrentUser();
   if (!user) {
     return (
-      <Card>
-        <h1 className="text-2xl font-semibold">STQHN 2025</h1>
-        <p className="mt-2 text-[var(--muted)]">
-          Masuk untuk berlatih bank soal STQHN 2025.
-        </p>
-        <Link href="/login">
-          <Button className="mt-4">Masuk</Button>
-        </Link>
-      </Card>
+      <SignInPrompt
+        title="STQHN 2025"
+        description="Masuk untuk berlatih dengan soal asli STQHN 2025."
+      />
     );
   }
 

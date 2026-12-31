@@ -1,8 +1,9 @@
 "use client";
 
 import { useId, useState } from "react";
-import { Check, CheckCircle2, Minus, Plus } from "lucide-react";
+import { Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ErrorAlert } from "@/components/ui/alert";
 
 /**
  * Objective MHQ-style scoring instead of a subjective three-way choice:
@@ -44,85 +45,65 @@ export function AssessmentForm({
     onAssess(parsedBel, parsedTuntun);
   }
 
-  const isClean = belCount.trim() === "0" && tuntunCount.trim() === "0";
+  const fluent = Number(belCount) === 0 && Number(tuntunCount) === 0;
 
   return (
-    <div className="grid gap-3">
-      {validationError ? (
-        <p role="alert" className="text-sm text-[var(--danger)]">
-          {validationError}
-        </p>
-      ) : null}
-      <div className="grid grid-cols-2 gap-3">
-        <CountStepper
-          label="Jumlah bel"
-          unit="bel"
+    <div className="grid gap-4">
+      {validationError ? <ErrorAlert>{validationError}</ErrorAlert> : null}
+      <div className="grid grid-cols-2 gap-3 sm:max-w-md">
+        <Counter
+          name="bel"
           value={belCount}
-          invalid={validationError !== null}
-          disabled={pending}
+          invalid={Boolean(validationError)}
           onChange={setBelCount}
         />
-        <CountStepper
-          label="Jumlah tuntun"
-          unit="tuntun"
+        <Counter
+          name="tuntun"
           value={tuntunCount}
-          invalid={validationError !== null}
-          disabled={pending}
+          invalid={Boolean(validationError)}
           onChange={setTuntunCount}
         />
       </div>
-      <div className="grid grid-cols-2 gap-3">
-        {/* Only offered while both counters are zero, so it can never
-            silently discard a count the user already entered. */}
-        <Button
-          variant="secondary"
-          className="min-h-11 px-2"
-          onClick={() => onAssess(0, 0)}
-          disabled={pending || !isClean}
-        >
-          <Check aria-hidden className="h-4 w-4" /> Lancar
-        </Button>
-        <Button className="min-h-11 px-2" onClick={submit} disabled={pending}>
-          <CheckCircle2 aria-hidden className="h-4 w-4" />{" "}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <Button onClick={submit} disabled={pending} className="sm:min-w-44">
           {pending ? "Menyimpan..." : "Simpan evaluasi"}
         </Button>
+        <p aria-live="polite" className="text-sm text-[var(--muted)]">
+          {fluent
+            ? "Tanpa bel dan tuntun: dinilai lancar."
+            : "Dinilai belum lancar, untuk dilatih lagi di Evaluasi."}
+        </p>
       </div>
     </div>
   );
 }
 
-function CountStepper({
-  label,
-  unit,
+function Counter({
+  name,
   value,
   invalid,
-  disabled,
   onChange
 }: {
-  label: string;
-  unit: string;
+  name: "bel" | "tuntun";
   value: string;
   invalid: boolean;
-  disabled: boolean;
   onChange: (value: string) => void;
 }) {
   const id = useId();
-  const parsed = Number.parseInt(value, 10);
-  const count = Number.isInteger(parsed) ? Math.max(0, parsed) : 0;
+  const current = Math.max(0, Number.parseInt(value, 10) || 0);
   const stepClass =
-    "flex size-11 shrink-0 items-center justify-center transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40";
-
+    "flex w-11 shrink-0 items-center justify-center text-[var(--primary)] transition-colors enabled:hover:bg-[var(--primary-soft)] disabled:text-[var(--border)]";
   return (
-    <div className="grid min-w-0 gap-1">
+    <div className="grid gap-1">
       <label htmlFor={id} className="text-sm font-medium">
-        {label}
+        Jumlah {name}
       </label>
-      <div className="flex overflow-hidden rounded-md border border-[var(--border)] bg-white">
+      <div className="flex h-12 overflow-hidden rounded-md border border-[var(--border)] bg-white">
         <button
           type="button"
-          aria-label={`Kurangi ${unit}`}
-          disabled={disabled || count === 0}
-          onClick={() => onChange(String(count - 1))}
+          aria-label={`Kurangi ${name}`}
+          disabled={current === 0}
+          onClick={() => onChange(String(current - 1))}
           className={stepClass}
         >
           <Minus aria-hidden className="size-4" />
@@ -134,16 +115,15 @@ function CountStepper({
           step={1}
           inputMode="numeric"
           value={value}
-          disabled={disabled}
           onChange={(event) => onChange(event.target.value)}
+          onFocus={(event) => event.target.select()}
           aria-invalid={invalid ? true : undefined}
-          className="tasmiq-count min-h-11 w-full min-w-0 border-x border-[var(--border)] text-center text-lg font-semibold"
+          className="w-full min-w-0 bg-transparent text-center text-lg font-bold tabular-nums [appearance:textfield] focus-visible:outline-offset-[-3px] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
         />
         <button
           type="button"
-          aria-label={`Tambah ${unit}`}
-          disabled={disabled}
-          onClick={() => onChange(String(count + 1))}
+          aria-label={`Tambah ${name}`}
+          onClick={() => onChange(String(current + 1))}
           className={stepClass}
         >
           <Plus aria-hidden className="size-4" />
@@ -164,9 +144,9 @@ function CountStepper({
  */
 export function RevealSkeletonRow() {
   return (
-    <div className="grid animate-pulse gap-2" aria-hidden>
-      <div className="h-3 w-40 rounded bg-slate-200" />
-      <div className="ml-auto h-8 w-4/5 rounded bg-slate-200" />
+    <div className="grid gap-2 motion-safe:animate-pulse" aria-hidden>
+      <div className="h-3 w-40 rounded bg-[var(--border)]" />
+      <div className="ml-auto h-8 w-4/5 rounded bg-[var(--border)]" />
     </div>
   );
 }

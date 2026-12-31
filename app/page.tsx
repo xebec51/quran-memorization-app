@@ -1,66 +1,61 @@
-import Link from "next/link";
-import { ArrowRight, Brain, ShieldCheck, Layers3 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { ButtonLink } from "@/components/ui/button";
+import { ContinueDemo } from "@/components/home/continue-demo";
 import { productConfig } from "@/lib/config";
+
+const steps = [
+  {
+    title: "Dengarkan soal",
+    text: "Putar potongan ayat dari qari, atau tampilkan teksnya."
+  },
+  {
+    title: "Lanjutkan dari hafalan",
+    text: "Baca sampai akhir halaman, lalu buka ayatnya untuk memeriksa."
+  },
+  {
+    title: "Catat bel dan tuntun",
+    text: "Soal yang belum lancar tersimpan di Evaluasi untuk dilatih lagi."
+  }
+];
 
 export default function HomePage() {
   return (
-    <div className="grid gap-8 pb-20 md:grid-cols-[1.15fr_0.85fr] md:items-center">
-      <section className="py-6 md:py-12">
-        <p className="mb-3 text-sm font-semibold uppercase tracking-wide text-[var(--accent)]">
-          Latihan hafalan
-        </p>
-        <h1 className="max-w-3xl text-4xl font-semibold leading-tight md:text-6xl">
-          {productConfig.fullTitle}
-        </h1>
-        <p className="mt-5 max-w-2xl text-lg leading-8 text-[var(--muted)]">
-          {productConfig.tagline} Pilih cakupan 10, 20, atau 30 Juz dengan
-          siklus halaman utama tanpa pengulangan.
-        </p>
-        <div className="mt-7 flex flex-wrap gap-3">
-          <Link href="/memorization">
-            <Button>
-              Mulai Latihan <ArrowRight aria-hidden className="h-4 w-4" />
-            </Button>
-          </Link>
-          <Link href="/reader">
-            <Button variant="secondary">Buka Mushaf</Button>
-          </Link>
-        </div>
-      </section>
-      <section className="grid gap-3">
-        {[
-          {
-            icon: Brain,
-            title: "Kategori fleksibel",
-            text: "Latihan utama bisa dijalankan untuk 10, 20, atau 30 Juz dengan distribusi soal yang sesuai."
-          },
-          {
-            icon: Layers3,
-            title: "Siklus tanpa ulang",
-            text: "Halaman utama tidak berulang sampai seluruh cakupan kategori selesai."
-          },
-          {
-            icon: ShieldCheck,
-            title: "Petunjuk independen",
-            text: "Minta Juz, Surah, lanjutan fragmen, atau ayat berikutnya tanpa urutan paksa."
-          }
-        ].map((item) => (
-          <Card key={item.title} className="flex gap-4">
-            <item.icon
+    <div className="grid gap-12 md:gap-20">
+      <div className="grid gap-10 md:grid-cols-2 md:items-center md:gap-14">
+        <section>
+          <h1 className="text-[2rem] font-extrabold leading-[1.15] tracking-tight text-balance md:text-5xl">
+            {productConfig.fullTitle}
+          </h1>
+          <p className="mt-4 max-w-[52ch] text-[var(--muted)] md:text-lg md:leading-8">
+            {productConfig.tagline} Pilih cakupan 10, 20, atau 30 juz. Setiap
+            halaman diuji sekali sebelum ada yang berulang.
+          </p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <ButtonLink href="/memorization">Mulai Latihan</ButtonLink>
+            <ButtonLink href="/reader" variant="secondary">
+              Buka Mushaf
+            </ButtonLink>
+          </div>
+        </section>
+        <ContinueDemo />
+      </div>
+      <ol className="grid gap-6 border-t border-[var(--border)] pt-8 md:grid-cols-3 md:gap-10">
+        {steps.map((step, index) => (
+          <li key={step.title} className="flex gap-3">
+            <span
               aria-hidden
-              className="mt-1 h-5 w-5 shrink-0 text-[var(--primary)]"
-            />
+              className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[var(--primary-soft)] text-sm font-bold text-[var(--primary)]"
+            >
+              {index + 1}
+            </span>
             <div>
-              <h2 className="font-semibold">{item.title}</h2>
+              <h2 className="font-semibold">{step.title}</h2>
               <p className="mt-1 text-sm leading-6 text-[var(--muted)]">
-                {item.text}
+                {step.text}
               </p>
             </div>
-          </Card>
+          </li>
         ))}
-      </section>
+      </ol>
     </div>
   );
 }

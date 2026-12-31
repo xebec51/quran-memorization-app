@@ -168,13 +168,8 @@ test("critical memorization flow", async ({
 
   await page.goto("/reader");
   await expect(page.getByRole("heading", { name: "Mushaf" })).toBeVisible();
-  // A click that lands before the page hydrates does nothing, so repeat it.
-  await expect(async () => {
-    await page.getByRole("button", { name: "Buka" }).click();
-    await expect(page.locator(".quran-text").first()).toBeVisible({
-      timeout: 3_000
-    });
-  }).toPass({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Buka" }).click();
+  await expect(page.locator(".quran-text").first()).toBeVisible();
 });
 
 test("'Soal selesai dijawab' reveals everything and opens grading without manual per-ayah clicks", async ({
@@ -231,34 +226,46 @@ test("'Soal selesai dijawab' reveals everything and opens grading without manual
   ).toBeVisible();
 
   await submitBelTuntun(page, 0, 0);
-  await expect(
-    page.getByRole("heading", { name: "Latihan hafalan" })
-  ).toBeVisible();
 
-  // Grade the rest with the steppers and the "Lancar" shortcut, then check
-  // the package summary adds up and leads to the evaluation bank.
+  // Miss question 2 and pass the rest, then check that the summary adds up
+  // and that evaluation waits for the user instead of closing by itself.
   for (const order of [2, 3, 4]) {
-    await expect(page.getByText(`Soal ${order} dari 4`)).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: `Soal ${order} dari 4` })
+    ).toBeVisible();
     await finishButton.click();
-    const passButton = page.getByRole("button", { name: "Lancar" });
-    await expect(passButton).toBeEnabled();
+    await expect(page.getByText("Evaluasi jawaban")).toBeVisible();
     if (order === 2) {
       await page.getByRole("button", { name: "Tambah bel" }).click();
       await page.getByRole("button", { name: "Tambah bel" }).click();
       await page.getByRole("button", { name: "Tambah tuntun" }).click();
-      await expect(passButton).toBeDisabled();
       await page.getByRole("button", { name: "Simpan evaluasi" }).click();
     } else {
-      await passButton.click();
+      await submitBelTuntun(page, 0, 0);
     }
   }
-  await expect(page.getByText("Paket selesai")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Paket selesai" })
+  ).toBeVisible();
   await expect(page.getByText("3/4", { exact: true })).toBeVisible();
   await expect(page.getByText(/2 bel • 1 tuntun/i)).toBeVisible();
-  await page.getByRole("link", { name: "Ulangi soal belum lancar" }).click();
+
+  const missed = page.getByRole("button", { name: /Latih soal belum lancar/ });
+  await expect(async () => {
+    await page.goto("/evaluation");
+    await expect(missed).toHaveCount(1, { timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  await missed.click();
+  await finishButton.click();
+  await submitBelTuntun(page, 0, 0);
+  await expect(page.getByText("bel 0, tuntun 0")).toBeVisible();
+  // It was the only question, so there is no next one to offer.
   await expect(
-    page.getByRole("button", { name: /Latih soal belum lancar/ })
-  ).toHaveCount(1);
+    page.getByRole("button", { name: "Soal berikutnya" })
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "Selesai", exact: true }).click();
+  await expect(missed).toHaveCount(0);
+  await expect(page.getByText("bel 0, tuntun 0")).toHaveCount(0);
 });
 
 /** Fills the bel/tuntun inputs and submits the assessment form. */

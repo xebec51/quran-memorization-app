@@ -1,7 +1,9 @@
-import { LogIn, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { productConfig } from "@/lib/config";
+import { ErrorAlert } from "@/components/ui/alert";
+import { PasswordField } from "./password-field";
+
+const inputClass =
+  "h-12 w-full rounded-md border border-[var(--border)] bg-white px-3 text-base";
 
 export function AuthForm({
   mode,
@@ -11,71 +13,42 @@ export function AuthForm({
   error?: string | null;
 }) {
   return (
-    <Card className="mx-auto max-w-md">
-      <p className="mb-2 text-sm font-medium text-[var(--primary)]">
-        {productConfig.name}
-      </p>
-      <h1 className="text-2xl font-semibold">
+    <>
+      <h1 className="text-2xl font-bold tracking-tight md:text-3xl">
         {mode === "login" ? "Masuk" : "Buat Akun"}
       </h1>
-      <p className="mt-1 text-sm text-[var(--muted)]">
-        {productConfig.tagline}
+      <p className="mb-6 mt-1 text-[var(--muted)]">
+        {mode === "login"
+          ? "Lanjutkan siklus hafalan Anda."
+          : "Akun menyimpan siklus, hasil, dan riwayat latihan Anda."}
       </p>
-      {error ? (
-        <p
-          role="alert"
-          className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-[var(--danger)]"
-        >
-          {error}
-        </p>
-      ) : null}
+      {error ? <ErrorAlert>{error}</ErrorAlert> : null}
       <form
         action={`/api/auth/${mode}`}
         method="post"
-        className="mt-5 grid gap-4"
+        className="mt-5 grid gap-5"
       >
         {mode === "register" ? (
-          <label className="grid gap-1 text-sm font-medium">
+          <label className="grid gap-1.5 text-sm font-medium">
             Nama
-            <input
-              name="name"
-              className="rounded-md border border-[var(--border)] px-3 py-2"
-              autoComplete="name"
-            />
+            <input name="name" className={inputClass} autoComplete="name" />
           </label>
         ) : null}
-        <label className="grid gap-1 text-sm font-medium">
+        <label className="grid gap-1.5 text-sm font-medium">
           Email
           <input
             name="email"
             type="email"
             required
-            className="rounded-md border border-[var(--border)] px-3 py-2"
+            className={inputClass}
             autoComplete="email"
           />
         </label>
-        <label className="grid gap-1 text-sm font-medium">
-          Kata sandi
-          <input
-            name="password"
-            type="password"
-            required
-            minLength={10}
-            className="rounded-md border border-[var(--border)] px-3 py-2"
-            autoComplete={
-              mode === "login" ? "current-password" : "new-password"
-            }
-          />
-        </label>
-        <Button type="submit">
-          {mode === "login" ? (
-            <LogIn aria-hidden className="h-4 w-4" />
-          ) : (
-            <UserPlus aria-hidden className="h-4 w-4" />
-          )}
+        <PasswordField isNew={mode === "register"} />
+        <Button type="submit" className="min-h-12 text-base">
           {mode === "login" ? "Masuk" : "Daftar"}
         </Button>
       </form>
-    </Card>
+    </>
   );
 }

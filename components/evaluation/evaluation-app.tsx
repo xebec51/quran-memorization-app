@@ -1,33 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import {
-  AlarmClock,
-  ArrowLeft,
-  CheckCircle2,
-  Eye,
-  FastForward,
-  History,
-  ListChecks,
-  Repeat,
-  Shuffle
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Shuffle, X } from "lucide-react";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ErrorAlert } from "@/components/ui/alert";
+import { PageHeader } from "@/components/ui/page-header";
+import { ResultBadge } from "@/components/ui/result-badge";
+import { StatRow } from "@/components/ui/stat-row";
+import { PromptText } from "@/components/quran/ayah-text";
+import { AnswerPanel } from "@/components/memorization/answer-panel";
 import { apiFetch } from "@/lib/client/api";
-import {
-  assessmentClassificationLabel,
-  formatAssessmentPerformance
-} from "@/lib/memorization/assessment";
-import {
-  AssessmentForm,
-  RevealSkeletonRow
-} from "@/components/memorization/assessment-form";
-import {
-  StickyActions,
-  ayahScrollMargin,
-  useFollowReveal
-} from "@/components/memorization/practice-parts";
+import { formatAssessmentPerformance } from "@/lib/memorization/assessment";
 
 type Assessment = "CORRECT" | "PARTIAL" | "MISSED";
 
@@ -110,32 +94,36 @@ export function EvaluationApp({
   const [loadingMoreHistory, setLoadingMoreHistory] = useState(false);
   const [listError, setListError] = useState<string | null>(null);
   const [sessionError, setSessionError] = useState<string | null>(null);
-  const latestAyahRef = useFollowReveal(
-    session?.questionId ?? null,
-    session?.verses.length ?? 0
-  );
   const submitLockRef = useRef(false);
   const revealLockRef = useRef(false);
   const revealAllLockRef = useRef(false);
   const randomLockRef = useRef(false);
   const attemptKeyRef = useRef<string>(crypto.randomUUID());
   const activeQuestionIdRef = useRef<string | null>(null);
-  const questionFocusRef = useRef<HTMLDivElement>(null);
-  const pendingFocusQuestionIdRef = useRef<string | null>(null);
+  const sessionFocusRef = useRef<HTMLDivElement>(null);
+  const focusQuestionIdRef = useRef<string | null>(null);
+
+  // Saving replaces a long answer with a short result, which can leave the
+  // page scrolled past it.
+  useEffect(() => {
+    if (!justSaved) return;
+    sessionFocusRef.current?.scrollIntoView({ block: "nearest" });
+    sessionFocusRef.current?.focus({ preventScroll: true });
+  }, [justSaved]);
 
   useEffect(() => {
     if (
       sessionLoading ||
       !session ||
-      pendingFocusQuestionIdRef.current !== session.questionId
+      focusQuestionIdRef.current !== session.questionId
     ) {
       return;
     }
 
     const frame = requestAnimationFrame(() => {
-      const target = questionFocusRef.current;
+      const target = sessionFocusRef.current;
       if (!target) return;
-      pendingFocusQuestionIdRef.current = null;
+      focusQuestionIdRef.current = null;
       const reduceMotion = window.matchMedia(
         "(prefers-reduced-motion: reduce)"
       ).matches;
@@ -151,7 +139,6 @@ export function EvaluationApp({
 
   async function selectQuestion(item: BankItem) {
     activeQuestionIdRef.current = item.questionId;
-    pendingFocusQuestionIdRef.current = item.questionId;
     revealLockRef.current = false;
     revealAllLockRef.current = false;
     submitLockRef.current = false;
@@ -173,8 +160,8 @@ export function EvaluationApp({
       setSession(data);
     } catch (err) {
       if (activeQuestionIdRef.current !== item.questionId) return;
-      if (pendingFocusQuestionIdRef.current === item.questionId) {
-        pendingFocusQuestionIdRef.current = null;
+      if (focusQuestionIdRef.current === item.questionId) {
+        focusQuestionIdRef.current = null;
       }
       setListError(
         err instanceof Error ? err.message : "Gagal memuat sesi latihan."
@@ -185,17 +172,6 @@ export function EvaluationApp({
         setSessionLoading(false);
       }
     }
-  }
-
-  function closeQuestion() {
-    activeQuestionIdRef.current = null;
-    pendingFocusQuestionIdRef.current = null;
-    setSelectedId(null);
-    setSession(null);
-    setJustSaved(null);
-    setSessionLoading(false);
-    setSessionError(null);
-    window.scrollTo({ top: 0 });
   }
 
   async function selectRandomQuestion() {
@@ -226,6 +202,7 @@ export function EvaluationApp({
           ? current
           : { ...current, items: [item, ...current.items] }
       );
+      focusQuestionIdRef.current = item.questionId;
       await selectQuestion(item);
     } catch (err) {
       setListError(
@@ -412,283 +389,177 @@ export function EvaluationApp({
     }
   }
 
-  const revealButtonLabel = revealPending
-    ? "Membuka..."
-    : session && session.revealedAyahCount === 0
-      ? "Lihat Ayat Pertama"
-      : "Lihat Ayat Berikutnya";
+  function closeSession() {
+    activeQuestionIdRef.current = null;
+    setSelectedId(null);
+    setSession(null);
+    setJustSaved(null);
+    setSessionLoading(false);
+    setSessionError(null);
+  }
 
-  // One question at a time: the bank, metrics and history step aside while
-  // practising, so an opened question is never rendered out of view.
-  if (selectedId && (sessionLoading || session)) {
-    return (
-      <div className="grid gap-4 pb-24">
-        <div>
+  // A question that is still not fluent stays in the bank, so it does not
+  // count as a next one.
+  const hasNextQuestion =
+    bank.totalCount > (justSaved?.result === "CORRECT" ? 0 : 1);
+
+  return (
+    <div className="mx-auto grid max-w-3xl gap-6">
+      <PageHeader
+        title="Latihan Evaluasi"
+        description="Latih ulang soal yang belum lancar. Siklus latihan utama tidak berubah."
+        action={
           <Button
-            variant="ghost"
-            className="-ml-3 min-h-11"
-            onClick={closeQuestion}
+            onClick={selectRandomQuestion}
+            disabled={randomPending || sessionLoading || bank.totalCount === 0}
           >
-            <ArrowLeft aria-hidden className="h-4 w-4" /> Kembali ke daftar
+            <Shuffle aria-hidden className="size-4" />
+            {randomPending ? "Mengacak..." : "Acak soal"}
           </Button>
-        </div>
-        {listError ? (
-          <Card role="alert" className="text-sm text-[var(--danger)]">
-            {listError}
-          </Card>
-        ) : null}
+        }
+      />
+
+      {listError ? <ErrorAlert>{listError}</ErrorAlert> : null}
+
+      {/* Above the bank: with a full bank the session used to open dozens
+          of rows below the question that was tapped. */}
+      {selectedId && (sessionLoading || session) ? (
         <div
-          ref={questionFocusRef}
+          ref={sessionFocusRef}
           tabIndex={-1}
+          role="region"
           aria-labelledby="evaluation-question-heading"
           className="scroll-mt-20 outline-none"
         >
-          <Card className="grid gap-4 border-l-4 border-l-[var(--primary)] tasmiq-panel-enter">
-            <div>
-              <h2 id="evaluation-question-heading" className="font-semibold">
-                Latihan ingatan
-              </h2>
-              <p className="mt-1 text-sm text-[var(--muted)]">
-                Ingat ayat berikut dari hafalan, buka satu per satu untuk
-                memeriksa, lalu catat hasilnya.
-              </p>
+          <Card className="grid gap-4 border-[var(--sheet-rule)] tasmiq-panel-enter">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 id="evaluation-question-heading" className="font-bold">
+                  Lanjutkan dari hafalan
+                </h2>
+                <p className="mt-1 text-sm text-[var(--muted)]">
+                  Baca sampai selesai, buka ayatnya untuk memeriksa, lalu catat
+                  hasilnya.
+                </p>
+              </div>
+              <Button
+                variant="ghost"
+                aria-label="Tutup soal"
+                className="-mr-2 -mt-2 w-11 shrink-0 px-0"
+                disabled={submitPending}
+                onClick={closeSession}
+              >
+                <X aria-hidden className="size-5" />
+              </Button>
             </div>
-            {sessionError ? (
-              <p role="alert" className="text-sm text-[var(--danger)]">
-                {sessionError}
-              </p>
-            ) : null}
+            {sessionError ? <ErrorAlert>{sessionError}</ErrorAlert> : null}
             {sessionLoading || !session ? (
               <p className="text-sm text-[var(--muted)]">Memuat sesi...</p>
             ) : justSaved ? (
-              <div className="rounded-md border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
-                Tersimpan: {resultLabel(justSaved.result)} (bel{" "}
-                {justSaved.belCount}, tuntun {justSaved.tuntunCount})
-                <p className="mt-1">
-                  {justSaved.result === "CORRECT"
-                    ? "Soal ini sudah keluar dari Bank Evaluasi."
-                    : "Soal ini tetap di Bank Evaluasi untuk dilatih lagi."}
+              <div className="grid gap-4">
+                <p
+                  role="status"
+                  className="flex flex-wrap items-center gap-2 rounded-md bg-[var(--subtle)] p-4 text-sm"
+                >
+                  Tersimpan <ResultBadge assessment={justSaved.result} />
+                  <span className="text-[var(--muted)]">
+                    bel {justSaved.belCount}, tuntun {justSaved.tuntunCount}
+                  </span>
                 </p>
-                <div className="mt-4 grid gap-2 sm:grid-cols-2">
-                  {bank.totalCount > 0 ? (
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  {hasNextQuestion ? (
                     <Button
-                      className="min-h-11"
                       onClick={selectRandomQuestion}
                       disabled={randomPending}
                     >
-                      <Shuffle aria-hidden className="h-4 w-4" />
-                      {randomPending ? "Mengacak..." : "Soal berikutnya"}
+                      {randomPending ? "Memuat..." : "Soal berikutnya"}
                     </Button>
                   ) : null}
-                  <Button
-                    variant="secondary"
-                    className="min-h-11"
-                    onClick={closeQuestion}
-                  >
+                  <Button variant="secondary" onClick={closeSession}>
                     Selesai
                   </Button>
                 </div>
               </div>
             ) : (
               <>
-                <p
-                  className="quran-text rounded-md bg-[#fbfaf4] p-4 text-right text-3xl"
-                  translate="no"
-                  lang="ar"
-                  dir="rtl"
-                >
-                  {session.fragmentText}
-                  <span aria-hidden className="text-[var(--accent)]">
-                    {" "}
-                    ...
-                  </span>
-                </p>
-                {session.verses.length > 0 || revealPending ? (
-                  <div className="grid gap-3 rounded-md border border-[var(--border)] tasmiq-panel-enter">
-                    <p className="rounded-t-md border-b border-[var(--border)] bg-[#fbfaf4] px-4 py-2 text-sm text-[var(--muted)]">
-                      Ayat {session.revealedAyahCount}/{session.totalAyahCount}{" "}
-                      terbuka
-                      {session.isComplete ? " - halaman ini selesai" : ""}
-                    </p>
-                    <div className="grid gap-3 p-4 pt-0">
-                      {session.verses.map((verse, index) => (
-                        <div
-                          key={verse.verseKey}
-                          ref={
-                            index === session.verses.length - 1
-                              ? latestAyahRef
-                              : undefined
-                          }
-                          className={`grid gap-1 ${ayahScrollMargin}`}
-                        >
-                          <p className="text-xs text-[var(--muted)]">
-                            {verse.surah} - {verse.verseKey} - Juz {verse.juz} -
-                            Halaman {verse.page}
-                          </p>
-                          <p
-                            className="quran-text text-right text-3xl"
-                            translate="no"
-                            lang="ar"
-                            dir="rtl"
-                          >
-                            {verse.text}
-                          </p>
-                        </div>
-                      ))}
-                      {revealPending ? <RevealSkeletonRow /> : null}
-                    </div>
-                  </div>
-                ) : (
-                  <p className="text-sm text-[var(--muted)]">
-                    Ayat {session.revealedAyahCount}/{session.totalAyahCount}{" "}
-                    terbuka
-                  </p>
-                )}
-                {!session.isComplete ? (
-                  <StickyActions>
-                    <div className="grid grid-cols-2 gap-2">
-                      <Button
-                        className="min-h-11 px-2"
-                        onClick={revealNext}
-                        disabled={revealPending || revealAllPending}
-                      >
-                        <Eye aria-hidden className="h-4 w-4" />{" "}
-                        {revealButtonLabel}
-                      </Button>
-                      <Button
-                        variant="secondary"
-                        className="min-h-11 px-2"
-                        onClick={revealAll}
-                        disabled={revealPending || revealAllPending}
-                      >
-                        <FastForward aria-hidden className="h-4 w-4" />{" "}
-                        {revealAllPending
-                          ? "Membuka semua ayat..."
-                          : "Soal selesai dijawab"}
-                      </Button>
-                    </div>
-                  </StickyActions>
-                ) : (
-                  <StickyActions>
-                    <p className="mb-2 text-sm font-medium">Evaluasi jawaban</p>
-                    <AssessmentForm
-                      onAssess={submitAttempt}
-                      pending={submitPending}
-                    />
-                  </StickyActions>
-                )}
+                <div className="mushaf-sheet">
+                  <PromptText text={session.fragmentText} />
+                </div>
+                <AnswerPanel
+                  key={session.questionId}
+                  reveal={session}
+                  pending={
+                    revealPending
+                      ? "reveal"
+                      : revealAllPending
+                        ? "reveal-all"
+                        : null
+                  }
+                  disabled={revealPending || revealAllPending}
+                  assessed={false}
+                  assessPending={submitPending}
+                  onRevealNext={revealNext}
+                  onRevealAll={revealAll}
+                  onAssess={submitAttempt}
+                />
               </>
             )}
           </Card>
         </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="grid gap-4 pb-20">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">Latihan Evaluasi</h1>
-          <p className="mt-1 text-[var(--muted)]">
-            Latih ulang soal yang belum lancar, tanpa mengganggu siklus 604
-            halaman.
-          </p>
-        </div>
-        <Button
-          variant="secondary"
-          onClick={selectRandomQuestion}
-          disabled={randomPending || sessionLoading || bank.totalCount === 0}
-        >
-          <Shuffle aria-hidden className="h-4 w-4" />
-          {randomPending ? "Mengacak..." : "Acak soal"}
-        </Button>
-      </div>
-
-      <Card>
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-5 lg:divide-x lg:divide-[var(--border)]">
-          <Metric
-            icon={ListChecks}
-            label="Soal evaluasi saat ini"
-            value={bank.totalCount}
-          />
-          <Metric
-            icon={History}
-            label="Total percobaan"
-            value={summary.totalAttempts}
-            className="lg:pl-4"
-          />
-          <Metric
-            icon={AlarmClock}
-            label="Total bel"
-            value={summary.totalBelCount}
-            className="lg:pl-4"
-          />
-          <Metric
-            icon={Repeat}
-            label="Total tuntun"
-            value={summary.totalTuntunCount}
-            className="lg:pl-4"
-          />
-          <Metric
-            icon={CheckCircle2}
-            label="Lancar"
-            value={summary.resultCounts.CORRECT}
-            className="lg:pl-4"
-          />
-        </div>
-      </Card>
-
-      {listError ? (
-        <Card role="alert" className="text-sm text-[var(--danger)]">
-          {listError}
-        </Card>
       ) : null}
 
-      <Card>
-        <h2 className="font-semibold">Bank Evaluasi</h2>
+      <section className="grid gap-3">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="text-lg font-bold">Bank Evaluasi</h2>
+          <p className="text-sm text-[var(--muted)]">{bank.totalCount} soal</p>
+        </div>
         {bank.totalCount === 0 ? (
-          <p className="mt-2 text-sm text-[var(--muted)]">
-            Belum ada soal yang perlu dilatih ulang. Soal akan muncul di sini
-            setelah dinilai &quot;Belum Lancar&quot; pada latihan utama.
-          </p>
+          <Card>
+            <p className="text-[var(--muted)]">
+              Belum ada soal yang perlu dilatih ulang. Soal akan muncul di sini
+              setelah dinilai &quot;Belum Lancar&quot; pada latihan.
+            </p>
+            <ButtonLink
+              href="/memorization"
+              variant="secondary"
+              className="mt-4"
+            >
+              Buka latihan
+            </ButtonLink>
+          </Card>
         ) : bank.items.length === 0 ? (
-          <p className="mt-2 text-sm text-[var(--muted)]">
+          <p className="text-sm text-[var(--muted)]">
             Masih ada {bank.totalCount} soal evaluasi. Tekan &quot;Acak
             soal&quot; atau muat halaman berikutnya untuk melanjutkan.
           </p>
         ) : (
-          <div className="mt-3 grid gap-2">
+          <div className="divide-y divide-[var(--border)] overflow-hidden rounded-lg border border-[var(--border)] bg-white">
             {bank.items.map((item) => (
               <button
                 key={item.questionId}
                 type="button"
                 onClick={() => {
-                  if (!sessionLoading) selectQuestion(item);
+                  if (sessionLoading) return;
+                  focusQuestionIdRef.current = item.questionId;
+                  selectQuestion(item);
                 }}
                 aria-disabled={sessionLoading || undefined}
                 aria-label={`Latih soal belum lancar: ${item.fragmentText}`}
-                className={`rounded-md border p-3 text-left text-sm transition ${sessionLoading ? "pointer-events-none opacity-70" : ""} ${item.questionId === selectedId ? "border-[var(--primary)] bg-emerald-50" : "border-[var(--border)] bg-white hover:bg-slate-50"}`}
+                className={`block w-full px-4 py-2 transition-colors focus-visible:-outline-offset-3 ${sessionLoading ? "pointer-events-none opacity-70" : ""} ${item.questionId === selectedId ? "bg-[var(--primary-soft)]" : "hover:bg-[var(--subtle)]"}`}
               >
-                <div className="mb-1 flex items-center justify-between gap-2">
-                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">
-                    Belum Lancar
-                  </span>
-                  {item.lastAttemptAt ? (
-                    <span className="text-[10px] text-[var(--muted)]">
-                      Dicoba{" "}
-                      {new Date(item.lastAttemptAt).toLocaleDateString("id-ID")}
-                    </span>
-                  ) : null}
-                </div>
-                <p
-                  className="quran-text text-right text-xl"
+                <span
+                  className="quran-text block text-right text-2xl"
                   translate="no"
                   lang="ar"
                   dir="rtl"
                 >
                   {item.fragmentText}
-                </p>
+                </span>
+                <span className="block text-left text-xs text-[var(--muted)]">
+                  {item.lastAttemptAt
+                    ? `Terakhir dicoba ${new Date(item.lastAttemptAt).toLocaleDateString("id-ID", { dateStyle: "medium" })}`
+                    : "Belum dilatih ulang"}
+                </span>
               </button>
             ))}
           </div>
@@ -696,96 +567,73 @@ export function EvaluationApp({
         {bank.totalCount > 0 && bank.nextCursor ? (
           <Button
             variant="secondary"
-            className="mt-3"
+            className="justify-self-start"
             disabled={loadingMoreBank}
             onClick={loadMoreBank}
           >
             {loadingMoreBank ? "Memuat..." : "Muat lebih banyak"}
           </Button>
         ) : null}
-      </Card>
+      </section>
 
-      <Card>
-        <div className="flex items-center gap-2">
-          <History aria-hidden className="h-5 w-5 text-[var(--primary)]" />
-          <h2 className="font-semibold">Riwayat Evaluasi</h2>
-        </div>
+      <section className="grid gap-4 border-t border-[var(--border)] pt-6">
+        <h2 className="text-lg font-bold">Riwayat Evaluasi</h2>
         {history.items.length === 0 ? (
-          <p className="mt-2 text-sm text-[var(--muted)]">
-            Belum ada percobaan evaluasi.
-          </p>
+          <p className="text-[var(--muted)]">Belum ada percobaan evaluasi.</p>
         ) : (
-          <div className="mt-3 grid gap-2">
-            {history.items.map((attempt) => (
-              <div
-                key={attempt.id}
-                className="rounded-md bg-slate-50 p-3 text-sm"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-medium">
-                    {resultLabel(attempt.result)}
-                  </span>
-                  <span className="text-xs text-[var(--muted)]">
-                    {new Date(attempt.createdAt).toLocaleString("id-ID")}
-                  </span>
-                </div>
-                <p
-                  className="quran-text mt-1 text-right text-base"
-                  translate="no"
-                  lang="ar"
-                  dir="rtl"
-                >
-                  {attempt.fragmentText}
-                </p>
-                {attempt.result !== "CORRECT" ? (
-                  <p className="mt-1 text-xs text-[var(--muted)]">
-                    {formatAssessmentPerformance(
-                      attempt.belCount,
-                      attempt.tuntunCount
-                    )}
+          <>
+            <StatRow
+              items={[
+                { label: "Percobaan", value: summary.totalAttempts },
+                { label: "Lancar", value: summary.resultCounts.CORRECT },
+                { label: "Total bel", value: summary.totalBelCount },
+                { label: "Total tuntun", value: summary.totalTuntunCount }
+              ]}
+            />
+            <ul className="divide-y divide-[var(--border)] rounded-lg border border-[var(--border)] bg-white">
+              {history.items.map((attempt) => (
+                <li key={attempt.id} className="px-4 py-3 text-sm">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <ResultBadge assessment={attempt.result} />
+                    {attempt.result !== "CORRECT" ? (
+                      <span className="text-xs text-[var(--muted)]">
+                        {formatAssessmentPerformance(
+                          attempt.belCount,
+                          attempt.tuntunCount
+                        )}
+                      </span>
+                    ) : null}
+                    <span className="ml-auto text-xs text-[var(--muted)]">
+                      {new Date(attempt.createdAt).toLocaleString("id-ID", {
+                        dateStyle: "medium",
+                        timeStyle: "short"
+                      })}
+                    </span>
+                  </div>
+                  <p
+                    className="quran-text mt-1 text-right text-2xl"
+                    translate="no"
+                    lang="ar"
+                    dir="rtl"
+                  >
+                    {attempt.fragmentText}
                   </p>
-                ) : null}
-              </div>
-            ))}
-          </div>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
         {history.nextCursor ? (
           <Button
             variant="secondary"
-            className="mt-3"
+            className="justify-self-start"
             disabled={loadingMoreHistory}
             onClick={loadMoreHistory}
           >
             {loadingMoreHistory ? "Memuat..." : "Muat lebih banyak"}
           </Button>
         ) : null}
-      </Card>
+      </section>
     </div>
   );
-}
-
-function Metric({
-  icon: Icon,
-  label,
-  value,
-  className = ""
-}: {
-  icon: typeof ListChecks;
-  label: string;
-  value: number;
-  className?: string;
-}) {
-  return (
-    <div className={`grid gap-1 ${className}`}>
-      <div className="flex items-center gap-2 text-[var(--muted)]">
-        <Icon aria-hidden className="h-4 w-4" />
-        <p className="text-xs">{label}</p>
-      </div>
-      <p className="text-xl font-semibold">{value}</p>
-    </div>
-  );
-}
-
-function resultLabel(result: Assessment) {
-  return assessmentClassificationLabel(result);
 }
