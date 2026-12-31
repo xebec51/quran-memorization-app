@@ -168,8 +168,13 @@ test("critical memorization flow", async ({
 
   await page.goto("/reader");
   await expect(page.getByRole("heading", { name: "Mushaf" })).toBeVisible();
-  await page.getByRole("button", { name: "Buka" }).click();
-  await expect(page.locator(".quran-text").first()).toBeVisible();
+  // A click that lands before the page hydrates does nothing, so repeat it.
+  await expect(async () => {
+    await page.getByRole("button", { name: "Buka" }).click();
+    await expect(page.locator(".quran-text").first()).toBeVisible({
+      timeout: 3_000
+    });
+  }).toPass({ timeout: 30_000 });
 });
 
 test("'Soal selesai dijawab' reveals everything and opens grading without manual per-ayah clicks", async ({
@@ -229,6 +234,31 @@ test("'Soal selesai dijawab' reveals everything and opens grading without manual
   await expect(
     page.getByRole("heading", { name: "Latihan hafalan" })
   ).toBeVisible();
+
+  // Grade the rest with the steppers and the "Lancar" shortcut, then check
+  // the package summary adds up and leads to the evaluation bank.
+  for (const order of [2, 3, 4]) {
+    await expect(page.getByText(`Soal ${order} dari 4`)).toBeVisible();
+    await finishButton.click();
+    const passButton = page.getByRole("button", { name: "Lancar" });
+    await expect(passButton).toBeEnabled();
+    if (order === 2) {
+      await page.getByRole("button", { name: "Tambah bel" }).click();
+      await page.getByRole("button", { name: "Tambah bel" }).click();
+      await page.getByRole("button", { name: "Tambah tuntun" }).click();
+      await expect(passButton).toBeDisabled();
+      await page.getByRole("button", { name: "Simpan evaluasi" }).click();
+    } else {
+      await passButton.click();
+    }
+  }
+  await expect(page.getByText("Paket selesai")).toBeVisible();
+  await expect(page.getByText("3/4", { exact: true })).toBeVisible();
+  await expect(page.getByText(/2 bel • 1 tuntun/i)).toBeVisible();
+  await page.getByRole("link", { name: "Ulangi soal belum lancar" }).click();
+  await expect(
+    page.getByRole("button", { name: /Latih soal belum lancar/ })
+  ).toHaveCount(1);
 });
 
 /** Fills the bel/tuntun inputs and submits the assessment form. */

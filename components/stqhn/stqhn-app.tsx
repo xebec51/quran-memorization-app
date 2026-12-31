@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   CheckCircle2,
   Eye,
@@ -20,6 +20,12 @@ import {
   formatAssessmentPerformance
 } from "@/lib/memorization/assessment";
 import { AssessmentForm } from "@/components/memorization/assessment-form";
+import {
+  PackageSummary,
+  StickyActions,
+  ayahScrollMargin,
+  useFollowReveal
+} from "@/components/memorization/practice-parts";
 
 type Assessment = "CORRECT" | "PARTIAL" | "MISSED";
 type CompetitionBranch = "HIFZH_30_JUZ_INDEPENDENT" | "TAFSIR_ARABIC";
@@ -50,6 +56,8 @@ type PackageQuestion = {
   };
   reveal: RevealProgress;
   assessment: Assessment | null;
+  belCount: number | null;
+  tuntunCount: number | null;
 };
 
 type PackageDto = {
@@ -162,6 +170,18 @@ export function StqhnApp({
   );
 
   const question = pkg?.questions[activeIndex] ?? null;
+  const questionPanelRef = useRef<HTMLDivElement>(null);
+  const shownQuestionIdRef = useRef(question?.id ?? null);
+  const questionId = question?.id ?? null;
+
+  useEffect(() => {
+    if (shownQuestionIdRef.current === questionId) return;
+    const isFirstQuestion = shownQuestionIdRef.current === null;
+    shownQuestionIdRef.current = questionId;
+    if (!isFirstQuestion) {
+      questionPanelRef.current?.scrollIntoView({ block: "start" });
+    }
+  }, [questionId]);
   const pendingAssessmentCount = pendingAssessmentIds.size;
   const packageComplete = Boolean(
     pkg &&
@@ -304,7 +324,12 @@ export function StqhnApp({
         if (!current) return current;
         const nextQuestions = current.questions.map((item) =>
           item.id === data.questionId
-            ? { ...item, assessment: data.assessment }
+            ? {
+                ...item,
+                assessment: data.assessment,
+                belCount: data.belCount,
+                tuntunCount: data.tuntunCount
+              }
             : item
         );
         const nextComplete = nextQuestions.every((item) => item.assessment);
@@ -442,23 +467,18 @@ export function StqhnApp({
           </Button>
         </Card>
       ) : packageComplete ? (
-        <Card className="grid gap-4 tasmiq-panel-enter">
-          <div>
-            <h2 className="text-xl font-semibold">Paket selesai</h2>
-            <p className="mt-1 text-sm text-[var(--muted)]">
-              Hari {pkg.competitionDay} - {branchLabel(pkg.competitionBranch)} -
-              Peserta {pkg.participantDisplayNo}:{" "}
-              {pkg.questions.filter((item) => item.assessment).length}/
-              {pkg.questions.length} soal sudah dievaluasi.
-            </p>
-          </div>
-          <Button
-            onClick={loadPackage}
-            disabled={pendingAction === "package" || pendingAssessmentCount > 0}
-          >
-            {pendingAction === "package" ? "Memuat..." : "Paket berikutnya"}
-          </Button>
-        </Card>
+        <PackageSummary
+          results={pkg.questions}
+          subtitle={`Hari ${pkg.competitionDay} - ${branchLabel(pkg.competitionBranch)} - Peserta ${pkg.participantDisplayNo}`}
+          saving={pendingAssessmentCount > 0}
+          nextLabel={
+            pendingAction === "package" ? "Memuat..." : "Paket berikutnya"
+          }
+          nextDisabled={
+            pendingAction === "package" || pendingAssessmentCount > 0
+          }
+          onNext={loadPackage}
+        />
       ) : (
         <Card className="grid gap-5">
           <div>
@@ -467,7 +487,11 @@ export function StqhnApp({
               Peserta {pkg.participantDisplayNo}
             </p>
           </div>
-          <div className="grid grid-cols-4 gap-2" aria-label="Pertanyaan">
+          <div
+            ref={questionPanelRef}
+            className="grid scroll-mt-20 grid-cols-4 gap-2"
+            aria-label="Pertanyaan"
+          >
             {pkg.questions.map((item, index) => (
               <button
                 key={item.id}
@@ -657,7 +681,8 @@ function QuestionPanel({
   const [showTextFallback, setShowTextFallback] = useState(false);
   const questionComplete = question.assessment !== null;
   const reveal = question.reveal;
-  const assessmentOpen = reveal.isComplete;
+  const latestAyahRef = useFollowReveal(question.id, reveal.verses.length);
+  const assessmentOpen = reveal.isComplete && !questionComplete;
   const revealButtonLabel =
     pendingAction === "reveal"
       ? "Membuka..."
@@ -737,8 +762,14 @@ function QuestionPanel({
             Ayat {reveal.revealedAyahCount}/{reveal.totalAyahCount} terbuka
             {reveal.isComplete ? " - halaman ini selesai" : ""}
           </p>
-          {reveal.verses.map((verse) => (
-            <div key={verse.verseKey} className="grid gap-1">
+          {reveal.verses.map((verse, index) => (
+            <div
+              key={verse.verseKey}
+              ref={
+                index === reveal.verses.length - 1 ? latestAyahRef : undefined
+              }
+              className={`grid gap-1 ${ayahScrollMargin}`}
+            >
               <p className="text-xs text-[var(--muted)]">
                 {verse.surah} - {verse.verseKey} - Juz {verse.juz} - Halaman{" "}
                 {verse.page}
@@ -756,34 +787,34 @@ function QuestionPanel({
         </div>
       ) : null}
       {!reveal.isComplete ? (
-        <div className="grid gap-2 sm:grid-cols-2">
-          <Button
-            onClick={onRevealNext}
-            disabled={!canUseQuestionActions || reveal.isComplete}
-          >
-            <Eye aria-hidden className="h-4 w-4" /> {revealButtonLabel}
-          </Button>
-          <Button
-            variant="secondary"
-            onClick={onRevealAll}
-            disabled={!canUseQuestionActions || reveal.isComplete}
-          >
-            <FastForward aria-hidden className="h-4 w-4" />{" "}
-            {pendingAction === "reveal-all"
-              ? "Membuka semua ayat..."
-              : "Soal selesai dijawab"}
-          </Button>
-        </div>
+        <StickyActions>
+          <div className="grid grid-cols-2 gap-2">
+            <Button
+              className="min-h-11 px-2"
+              onClick={onRevealNext}
+              disabled={!canUseQuestionActions || reveal.isComplete}
+            >
+              <Eye aria-hidden className="h-4 w-4" /> {revealButtonLabel}
+            </Button>
+            <Button
+              variant="secondary"
+              className="min-h-11 px-2"
+              onClick={onRevealAll}
+              disabled={!canUseQuestionActions || reveal.isComplete}
+            >
+              <FastForward aria-hidden className="h-4 w-4" />{" "}
+              {pendingAction === "reveal-all"
+                ? "Membuka semua ayat..."
+                : "Soal selesai dijawab"}
+            </Button>
+          </div>
+        </StickyActions>
       ) : null}
       {assessmentOpen ? (
-        <div className="grid gap-3 rounded-md border border-[var(--border)] p-4 tasmiq-panel-enter">
-          <p className="text-sm font-medium">Evaluasi jawaban</p>
-          <p className="text-sm text-[var(--muted)]">
-            Hanya 0 bel dan 0 tuntun yang dianggap lancar. Jika ada kesalahan
-            atau tuntun, soal otomatis masuk ke Latihan Evaluasi.
-          </p>
+        <StickyActions>
+          <p className="mb-2 text-sm font-medium">Evaluasi jawaban</p>
           <AssessmentForm onAssess={onAssess} pending={pendingAssessment} />
-        </div>
+        </StickyActions>
       ) : null}
     </div>
   );

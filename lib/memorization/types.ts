@@ -101,6 +101,8 @@ export type PublicQuestion = {
   hints: PublicHintLine[];
   reveal: RevealProgress;
   assessment: RecallAssessment | null;
+  belCount: number | null;
+  tuntunCount: number | null;
 };
 
 export type PublicHint = {
@@ -194,6 +196,8 @@ export type StqhnPackageQuestion = {
   };
   reveal: RevealProgress;
   assessment: RecallAssessment | null;
+  belCount: number | null;
+  tuntunCount: number | null;
 };
 
 // A "paket" is the competition's own natural grouping of one

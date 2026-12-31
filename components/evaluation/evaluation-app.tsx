@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   AlarmClock,
+  ArrowLeft,
   CheckCircle2,
   Eye,
   FastForward,
@@ -22,6 +23,11 @@ import {
   AssessmentForm,
   RevealSkeletonRow
 } from "@/components/memorization/assessment-form";
+import {
+  StickyActions,
+  ayahScrollMargin,
+  useFollowReveal
+} from "@/components/memorization/practice-parts";
 
 type Assessment = "CORRECT" | "PARTIAL" | "MISSED";
 
@@ -104,35 +110,32 @@ export function EvaluationApp({
   const [loadingMoreHistory, setLoadingMoreHistory] = useState(false);
   const [listError, setListError] = useState<string | null>(null);
   const [sessionError, setSessionError] = useState<string | null>(null);
+  const latestAyahRef = useFollowReveal(
+    session?.questionId ?? null,
+    session?.verses.length ?? 0
+  );
   const submitLockRef = useRef(false);
   const revealLockRef = useRef(false);
   const revealAllLockRef = useRef(false);
   const randomLockRef = useRef(false);
-  const savedTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const attemptKeyRef = useRef<string>(crypto.randomUUID());
   const activeQuestionIdRef = useRef<string | null>(null);
-  const randomQuestionFocusRef = useRef<HTMLDivElement>(null);
-  const randomFocusQuestionIdRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (savedTimeoutRef.current) clearTimeout(savedTimeoutRef.current);
-    };
-  }, []);
+  const questionFocusRef = useRef<HTMLDivElement>(null);
+  const pendingFocusQuestionIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (
       sessionLoading ||
       !session ||
-      randomFocusQuestionIdRef.current !== session.questionId
+      pendingFocusQuestionIdRef.current !== session.questionId
     ) {
       return;
     }
 
     const frame = requestAnimationFrame(() => {
-      const target = randomQuestionFocusRef.current;
+      const target = questionFocusRef.current;
       if (!target) return;
-      randomFocusQuestionIdRef.current = null;
+      pendingFocusQuestionIdRef.current = null;
       const reduceMotion = window.matchMedia(
         "(prefers-reduced-motion: reduce)"
       ).matches;
@@ -147,11 +150,8 @@ export function EvaluationApp({
   }, [session, sessionLoading]);
 
   async function selectQuestion(item: BankItem) {
-    if (savedTimeoutRef.current) {
-      clearTimeout(savedTimeoutRef.current);
-      savedTimeoutRef.current = null;
-    }
     activeQuestionIdRef.current = item.questionId;
+    pendingFocusQuestionIdRef.current = item.questionId;
     revealLockRef.current = false;
     revealAllLockRef.current = false;
     submitLockRef.current = false;
@@ -173,8 +173,8 @@ export function EvaluationApp({
       setSession(data);
     } catch (err) {
       if (activeQuestionIdRef.current !== item.questionId) return;
-      if (randomFocusQuestionIdRef.current === item.questionId) {
-        randomFocusQuestionIdRef.current = null;
+      if (pendingFocusQuestionIdRef.current === item.questionId) {
+        pendingFocusQuestionIdRef.current = null;
       }
       setListError(
         err instanceof Error ? err.message : "Gagal memuat sesi latihan."
@@ -185,6 +185,17 @@ export function EvaluationApp({
         setSessionLoading(false);
       }
     }
+  }
+
+  function closeQuestion() {
+    activeQuestionIdRef.current = null;
+    pendingFocusQuestionIdRef.current = null;
+    setSelectedId(null);
+    setSession(null);
+    setJustSaved(null);
+    setSessionLoading(false);
+    setSessionError(null);
+    window.scrollTo({ top: 0 });
   }
 
   async function selectRandomQuestion() {
@@ -215,7 +226,6 @@ export function EvaluationApp({
           ? current
           : { ...current, items: [item, ...current.items] }
       );
-      randomFocusQuestionIdRef.current = item.questionId;
       await selectQuestion(item);
     } catch (err) {
       setListError(
@@ -332,12 +342,6 @@ export function EvaluationApp({
           belCount: attempt.belCount,
           tuntunCount: attempt.tuntunCount
         });
-        savedTimeoutRef.current = setTimeout(() => {
-          activeQuestionIdRef.current = null;
-          setSelectedId(null);
-          setSession(null);
-          setJustSaved(null);
-        }, 1200);
       }
     } catch (err) {
       if (activeQuestionIdRef.current === questionId) {
@@ -413,6 +417,173 @@ export function EvaluationApp({
     : session && session.revealedAyahCount === 0
       ? "Lihat Ayat Pertama"
       : "Lihat Ayat Berikutnya";
+
+  // One question at a time: the bank, metrics and history step aside while
+  // practising, so an opened question is never rendered out of view.
+  if (selectedId && (sessionLoading || session)) {
+    return (
+      <div className="grid gap-4 pb-24">
+        <div>
+          <Button
+            variant="ghost"
+            className="-ml-3 min-h-11"
+            onClick={closeQuestion}
+          >
+            <ArrowLeft aria-hidden className="h-4 w-4" /> Kembali ke daftar
+          </Button>
+        </div>
+        {listError ? (
+          <Card role="alert" className="text-sm text-[var(--danger)]">
+            {listError}
+          </Card>
+        ) : null}
+        <div
+          ref={questionFocusRef}
+          tabIndex={-1}
+          aria-labelledby="evaluation-question-heading"
+          className="scroll-mt-20 outline-none"
+        >
+          <Card className="grid gap-4 border-l-4 border-l-[var(--primary)] tasmiq-panel-enter">
+            <div>
+              <h2 id="evaluation-question-heading" className="font-semibold">
+                Latihan ingatan
+              </h2>
+              <p className="mt-1 text-sm text-[var(--muted)]">
+                Ingat ayat berikut dari hafalan, buka satu per satu untuk
+                memeriksa, lalu catat hasilnya.
+              </p>
+            </div>
+            {sessionError ? (
+              <p role="alert" className="text-sm text-[var(--danger)]">
+                {sessionError}
+              </p>
+            ) : null}
+            {sessionLoading || !session ? (
+              <p className="text-sm text-[var(--muted)]">Memuat sesi...</p>
+            ) : justSaved ? (
+              <div className="rounded-md border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+                Tersimpan: {resultLabel(justSaved.result)} (bel{" "}
+                {justSaved.belCount}, tuntun {justSaved.tuntunCount})
+                <p className="mt-1">
+                  {justSaved.result === "CORRECT"
+                    ? "Soal ini sudah keluar dari Bank Evaluasi."
+                    : "Soal ini tetap di Bank Evaluasi untuk dilatih lagi."}
+                </p>
+                <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                  {bank.totalCount > 0 ? (
+                    <Button
+                      className="min-h-11"
+                      onClick={selectRandomQuestion}
+                      disabled={randomPending}
+                    >
+                      <Shuffle aria-hidden className="h-4 w-4" />
+                      {randomPending ? "Mengacak..." : "Soal berikutnya"}
+                    </Button>
+                  ) : null}
+                  <Button
+                    variant="secondary"
+                    className="min-h-11"
+                    onClick={closeQuestion}
+                  >
+                    Selesai
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <p
+                  className="quran-text rounded-md bg-[#fbfaf4] p-4 text-right text-3xl"
+                  translate="no"
+                  lang="ar"
+                  dir="rtl"
+                >
+                  {session.fragmentText}
+                  <span aria-hidden className="text-[var(--accent)]">
+                    {" "}
+                    ...
+                  </span>
+                </p>
+                {session.verses.length > 0 || revealPending ? (
+                  <div className="grid gap-3 rounded-md border border-[var(--border)] tasmiq-panel-enter">
+                    <p className="rounded-t-md border-b border-[var(--border)] bg-[#fbfaf4] px-4 py-2 text-sm text-[var(--muted)]">
+                      Ayat {session.revealedAyahCount}/{session.totalAyahCount}{" "}
+                      terbuka
+                      {session.isComplete ? " - halaman ini selesai" : ""}
+                    </p>
+                    <div className="grid gap-3 p-4 pt-0">
+                      {session.verses.map((verse, index) => (
+                        <div
+                          key={verse.verseKey}
+                          ref={
+                            index === session.verses.length - 1
+                              ? latestAyahRef
+                              : undefined
+                          }
+                          className={`grid gap-1 ${ayahScrollMargin}`}
+                        >
+                          <p className="text-xs text-[var(--muted)]">
+                            {verse.surah} - {verse.verseKey} - Juz {verse.juz} -
+                            Halaman {verse.page}
+                          </p>
+                          <p
+                            className="quran-text text-right text-3xl"
+                            translate="no"
+                            lang="ar"
+                            dir="rtl"
+                          >
+                            {verse.text}
+                          </p>
+                        </div>
+                      ))}
+                      {revealPending ? <RevealSkeletonRow /> : null}
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-sm text-[var(--muted)]">
+                    Ayat {session.revealedAyahCount}/{session.totalAyahCount}{" "}
+                    terbuka
+                  </p>
+                )}
+                {!session.isComplete ? (
+                  <StickyActions>
+                    <div className="grid grid-cols-2 gap-2">
+                      <Button
+                        className="min-h-11 px-2"
+                        onClick={revealNext}
+                        disabled={revealPending || revealAllPending}
+                      >
+                        <Eye aria-hidden className="h-4 w-4" />{" "}
+                        {revealButtonLabel}
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        className="min-h-11 px-2"
+                        onClick={revealAll}
+                        disabled={revealPending || revealAllPending}
+                      >
+                        <FastForward aria-hidden className="h-4 w-4" />{" "}
+                        {revealAllPending
+                          ? "Membuka semua ayat..."
+                          : "Soal selesai dijawab"}
+                      </Button>
+                    </div>
+                  </StickyActions>
+                ) : (
+                  <StickyActions>
+                    <p className="mb-2 text-sm font-medium">Evaluasi jawaban</p>
+                    <AssessmentForm
+                      onAssess={submitAttempt}
+                      pending={submitPending}
+                    />
+                  </StickyActions>
+                )}
+              </>
+            )}
+          </Card>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="grid gap-4 pb-20">
@@ -533,117 +704,6 @@ export function EvaluationApp({
           </Button>
         ) : null}
       </Card>
-
-      {selectedId && (sessionLoading || session) ? (
-        <div
-          ref={randomQuestionFocusRef}
-          tabIndex={-1}
-          aria-labelledby="evaluation-question-heading"
-          className="scroll-mt-20 outline-none"
-        >
-          <Card className="grid gap-4 border-l-4 border-l-[var(--primary)] tasmiq-panel-enter">
-            <div>
-              <h2 id="evaluation-question-heading" className="font-semibold">
-                Latihan ingatan
-              </h2>
-              <p className="mt-1 text-sm text-[var(--muted)]">
-                Ingat ayat berikut dari hafalan, buka satu per satu untuk
-                memeriksa, lalu catat hasilnya.
-              </p>
-            </div>
-            {sessionError ? (
-              <p role="alert" className="text-sm text-[var(--danger)]">
-                {sessionError}
-              </p>
-            ) : null}
-            {sessionLoading || !session ? (
-              <p className="text-sm text-[var(--muted)]">Memuat sesi...</p>
-            ) : justSaved ? (
-              <div className="rounded-md border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
-                Tersimpan: {resultLabel(justSaved.result)} (bel{" "}
-                {justSaved.belCount}, tuntun {justSaved.tuntunCount})
-              </div>
-            ) : (
-              <>
-                <p
-                  className="quran-text rounded-md bg-[#fbfaf4] p-4 text-right text-3xl"
-                  translate="no"
-                  lang="ar"
-                  dir="rtl"
-                >
-                  {session.fragmentText}
-                  <span aria-hidden className="text-[var(--accent)]">
-                    {" "}
-                    ...
-                  </span>
-                </p>
-                {session.verses.length > 0 || revealPending ? (
-                  <div className="grid max-h-[28rem] gap-3 overflow-y-auto rounded-md border border-[var(--border)] tasmiq-panel-enter">
-                    <p className="sticky top-0 z-10 border-b border-[var(--border)] bg-[#fbfaf4] px-4 py-2 text-sm text-[var(--muted)]">
-                      Ayat {session.revealedAyahCount}/{session.totalAyahCount}{" "}
-                      terbuka
-                      {session.isComplete ? " - halaman ini selesai" : ""}
-                    </p>
-                    <div className="grid gap-3 p-4 pt-0">
-                      {session.verses.map((verse) => (
-                        <div key={verse.verseKey} className="grid gap-1">
-                          <p className="text-xs text-[var(--muted)]">
-                            {verse.surah} - {verse.verseKey} - Juz {verse.juz} -
-                            Halaman {verse.page}
-                          </p>
-                          <p
-                            className="quran-text text-right text-3xl"
-                            translate="no"
-                            lang="ar"
-                            dir="rtl"
-                          >
-                            {verse.text}
-                          </p>
-                        </div>
-                      ))}
-                      {revealPending ? <RevealSkeletonRow /> : null}
-                    </div>
-                  </div>
-                ) : (
-                  <p className="text-sm text-[var(--muted)]">
-                    Ayat {session.revealedAyahCount}/{session.totalAyahCount}{" "}
-                    terbuka
-                  </p>
-                )}
-                {!session.isComplete ? (
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <Button
-                      onClick={revealNext}
-                      disabled={revealPending || revealAllPending}
-                    >
-                      <Eye aria-hidden className="h-4 w-4" />{" "}
-                      {revealButtonLabel}
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      onClick={revealAll}
-                      disabled={revealPending || revealAllPending}
-                    >
-                      <FastForward aria-hidden className="h-4 w-4" />{" "}
-                      {revealAllPending
-                        ? "Membuka semua ayat..."
-                        : "Soal selesai dijawab"}
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="grid gap-3 rounded-md border border-[var(--border)] p-4 tasmiq-panel-enter">
-                    <p className="text-sm font-medium">Evaluasi jawaban</p>
-                    <AssessmentForm
-                      onAssess={submitAttempt}
-                      pending={submitPending}
-                    />
-                  </div>
-                )}
-              </>
-            )}
-          </Card>
-        </div>
-      ) : null}
 
       <Card>
         <div className="flex items-center gap-2">

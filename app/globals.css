@@ -61,6 +61,17 @@ select {
   letter-spacing: 0;
 }
 
+/* The stepper buttons replace the browser's own number spinners. */
+.tasmiq-count {
+  appearance: textfield;
+}
+
+.tasmiq-count::-webkit-inner-spin-button,
+.tasmiq-count::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
 .tasmiq-panel-enter {
   animation: tasmiq-panel-enter 160ms ease-out;
 }

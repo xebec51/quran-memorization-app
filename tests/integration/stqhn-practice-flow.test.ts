@@ -129,7 +129,7 @@ run(
       expect(first.state).toBe("IN_PROGRESS");
       expect(first.questions.length).toBeGreaterThan(0);
       expect(first.questions[0]?.audio).toEqual({
-        videoId: "synthetic-flow",
+        videoId,
         startSeconds: 0,
         endSeconds: 20
       });

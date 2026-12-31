@@ -50,7 +50,7 @@ const publicQuestionSelect = {
     orderBy: { createdAt: "asc" }
   },
   assessment: {
-    select: { assessment: true }
+    select: { assessment: true, belCount: true, tuntunCount: true }
   }
 } satisfies Prisma.MemorizationQuestionSelect;
 
@@ -652,7 +652,9 @@ function publicQuestionFromRecord(
       isComplete: revealedAyahCount >= totalAyahCount,
       verses: question.revealedVersesJson as unknown as RevealedAyah[]
     },
-    assessment: question.assessment?.assessment ?? null
+    assessment: question.assessment?.assessment ?? null,
+    belCount: question.assessment?.belCount ?? null,
+    tuntunCount: question.assessment?.tuntunCount ?? null
   };
 }
 
@@ -673,7 +675,9 @@ function publicQuestionFromGeneratedRow(
       isComplete: false,
       verses: []
     },
-    assessment: null
+    assessment: null,
+    belCount: null,
+    tuntunCount: null
   };
 }
 
