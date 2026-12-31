@@ -5,7 +5,7 @@ import { productConfig } from "@/lib/config";
 import { prisma } from "@/lib/db/prisma";
 import { measureServerTiming } from "@/lib/performance/timing";
 import { deriveAssessment } from "./assessment";
-import { createCyclePlan } from "./cycle/plan";
+import { createCyclePlan, scopeLabel } from "./cycle/plan";
 import { CryptoRandomSource, SeededRandomSource } from "./random";
 import { generateQuestionSource, nextBucket } from "./question/generator";
 import { computeRevealBoundariesBulk } from "./reveal/service";
@@ -421,32 +421,37 @@ export async function submitAssessment(
   );
 }
 
-export async function getUserProgress(userId: string) {
-  const cycle = await prisma.memorizationCycle.findFirst({
-    where: { userId, state: "ACTIVE" },
-    orderBy: { cycleNumber: "desc" },
-    select: { id: true, cycleNumber: true }
-  });
-  if (!cycle) {
+/**
+ * Where the user left off, for the signed-in home page: the open package that
+ * /memorization would resume, or else the last one finished. Null before the
+ * first package.
+ */
+export async function getPracticeOverview(userId: string) {
+  return measureServerTiming("practice_overview", async () => {
+    const pkg = await prisma.memorizationPackage.findFirst({
+      where: { userId },
+      // IN_PROGRESS is declared before COMPLETED, so an open package wins.
+      orderBy: [{ state: "asc" }, { createdAt: "desc" }],
+      select: {
+        packageNumber: true,
+        state: true,
+        cycle: packageDtoSelect.cycle,
+        questions: { select: { assessment: { select: { id: true } } } }
+      }
+    });
+    if (!pkg) return null;
     return {
-      cycleNumber: 1,
-      pagesTested: 0,
-      packagesCompleted: 0
+      scopeLabel: scopeLabel(pkg.cycle.scope),
+      cycleNumber: pkg.cycle.cycleNumber,
+      packageNumber: pkg.packageNumber,
+      inProgress: pkg.state === "IN_PROGRESS",
+      assessedCount: pkg.questions.filter((question) => question.assessment)
+        .length,
+      questionCount: pkg.questions.length,
+      pagesTested: pkg.cycle._count.questions,
+      targetPages: targetPageCountFromPlan(pkg.cycle.plan)
     };
-  }
-  const [pagesTested, packagesCompleted] = await Promise.all([
-    prisma.memorizationQuestion.count({
-      where: { cycleId: cycle.id, assessment: { isNot: null } }
-    }),
-    prisma.memorizationPackage.count({
-      where: { cycleId: cycle.id, state: "COMPLETED" }
-    })
-  ]);
-  return {
-    cycleNumber: cycle.cycleNumber,
-    pagesTested,
-    packagesCompleted
-  };
+  });
 }
 
 async function findExistingPackage(

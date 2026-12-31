@@ -1,5 +1,7 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { productConfig } from "@/lib/config";
+import { AccountLink } from "./account-link";
 import { DesktopNav, MobileNav } from "./main-nav";
 
 export function SiteShell({ children }: { children: React.ReactNode }) {
@@ -19,7 +21,13 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
           >
             {productConfig.name}
           </Link>
-          <DesktopNav />
+          <div className="flex items-stretch gap-1 lg:gap-3">
+            <DesktopNav />
+            {/* Streams in, so checking the session never holds up the page. */}
+            <Suspense fallback={<span className="w-20" />}>
+              <AccountLink />
+            </Suspense>
+          </div>
         </div>
       </header>
       <main

@@ -1,6 +1,10 @@
 import { ButtonLink } from "@/components/ui/button";
+import { HomeDashboard } from "@/components/home/home-dashboard";
 import { ContinueDemo } from "@/components/home/continue-demo";
+import { getCurrentUser } from "@/lib/auth/session";
 import { productConfig } from "@/lib/config";
+
+export const dynamic = "force-dynamic";
 
 const steps = [
   {
@@ -17,7 +21,10 @@ const steps = [
   }
 ];
 
-export default function HomePage() {
+export default async function HomePage() {
+  const user = await getCurrentUser();
+  if (user) return <HomeDashboard userId={user.id} name={user.name} />;
+
   return (
     <div className="grid gap-12 md:gap-20">
       <div className="grid gap-10 md:grid-cols-2 md:items-center md:gap-14">
