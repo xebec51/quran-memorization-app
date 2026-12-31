@@ -14,6 +14,7 @@ import { PackageResults } from "@/components/memorization/package-results";
 import { QuestionTabs } from "@/components/memorization/question-tabs";
 import { apiFetch } from "@/lib/client/api";
 import { formatAssessmentPerformance } from "@/lib/memorization/assessment";
+import { mergeLatestHistoryPackage } from "@/lib/memorization/stqhn/history";
 
 type Assessment = "CORRECT" | "PARTIAL" | "MISSED";
 type CompetitionBranch = "HIFZH_30_JUZ_INDEPENDENT" | "TAFSIR_ARABIC";
@@ -335,6 +336,7 @@ export function StqhnApp({
             current.missedCount + (data.assessment !== "CORRECT" ? 1 : 0)
         }));
       }
+      void refreshHistory();
     } catch (err) {
       setPkg(previousPackage);
       setActiveIndex(previousIndex);
@@ -353,6 +355,27 @@ export function StqhnApp({
     }
   }
 
+  // The history is ordered by latest assessment, so the package that was
+  // just graded is always the first one.
+  async function refreshHistory() {
+    try {
+      const page = await apiFetch<HistoryPage>(
+        "/api/stqhn/history?limit=1",
+        undefined,
+        { method: "GET" }
+      );
+      const [latest] = page.items;
+      if (latest) {
+        setHistory((current) => mergeLatestHistoryPackage(current, latest));
+      }
+    } catch {
+      // The assessment itself is saved, so this must not undo it.
+      setError(
+        "Evaluasi tersimpan, tetapi riwayat belum diperbarui. Muat ulang halaman untuk melihatnya."
+      );
+    }
+  }
+
   async function loadMoreHistory() {
     if (!history.nextCursor || loadingMoreHistory) return;
     setLoadingMoreHistory(true);
@@ -363,7 +386,15 @@ export function StqhnApp({
         { method: "GET" }
       );
       setHistory((current) => ({
-        items: [...current.items, ...page.items],
+        items: [
+          ...current.items,
+          ...page.items.filter(
+            (item) =>
+              !current.items.some(
+                (existing) => existing.packageId === item.packageId
+              )
+          )
+        ],
         nextCursor: page.nextCursor
       }));
     } catch (err) {
