@@ -68,7 +68,8 @@ const packageDtoSelect = {
       state: true,
       _count: {
         select: {
-          questions: true
+          // Assessed only: a package's questions exist before any is answered.
+          questions: { where: { assessment: { isNot: null } } }
         }
       }
     }
@@ -434,7 +435,9 @@ export async function getUserProgress(userId: string) {
     };
   }
   const [pagesTested, packagesCompleted] = await Promise.all([
-    prisma.memorizationQuestion.count({ where: { cycleId: cycle.id } }),
+    prisma.memorizationQuestion.count({
+      where: { cycleId: cycle.id, assessment: { isNot: null } }
+    }),
     prisma.memorizationPackage.count({
       where: { cycleId: cycle.id, state: "COMPLETED" }
     })
@@ -587,7 +590,9 @@ async function allocatePackage(
         cycleNumber: cycle.cycleNumber,
         scope: cycle.scope,
         state: cycle.state,
-        pagesTested: pagesTestedThroughPackage(plan, cycle.nextPackageNo),
+        // A package is only allocated once every earlier one in its cycle is
+        // fully assessed, and none of its own questions are yet.
+        pagesTested: pagesTestedThroughPackage(plan, cycle.nextPackageNo - 1),
         targetPages: plan.targetPageCount
       },
       questions: questionRows.map((question) =>

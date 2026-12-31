@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatRow } from "@/components/ui/stat-row";
 import { ButtonLink } from "@/components/ui/button";
@@ -43,7 +45,7 @@ export default async function AnalyticsPage() {
             label: "Paket selesai",
             value: `${data.packagesCompleted}/${data.packagesPerCycle}`
           },
-          { label: "Total soal", value: data.totalQuestions }
+          { label: "Soal dinilai", value: data.totalQuestions }
         ]}
       />
       {assessed === 0 ? (
@@ -63,8 +65,6 @@ export default async function AnalyticsPage() {
             <h2 className="text-lg font-bold">Kelancaran</h2>
             <FluencyBar label="Semua soal" fluent={fluent} total={assessed} />
             <div className="grid gap-4 border-t border-[var(--border)] pt-4">
-              {/* The denominator here is every question given in the band,
-                  including ones not graded yet, so the copy says "soal". */}
               {bands.map((band) => (
                 <FluencyBar
                   key={band.band}
@@ -79,20 +79,30 @@ export default async function AnalyticsPage() {
             <h2 className="text-lg font-bold">Halaman yang perlu perhatian</h2>
             {data.weakestPages.length === 0 ? (
               <p className="mt-2 text-[var(--muted)]">
-                Muncul setelah ada halaman yang diuji dua kali atau lebih.
+                Belum ada halaman yang dinilai belum lancar.
               </p>
             ) : (
               <ul className="mt-3 divide-y divide-[var(--border)] rounded-lg border border-[var(--border)] bg-white">
                 {data.weakestPages.map((page) => (
-                  <li
-                    key={page.page}
-                    className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 px-4 py-2"
-                  >
-                    <span className="font-semibold">Halaman {page.page}</span>
-                    <span className="text-sm text-[var(--muted)]">
-                      {page.misses} dari {page.attempts} belum lancar
-                      {page.hints > 0 ? `, ${page.hints} petunjuk` : ""}
-                    </span>
+                  <li key={page.page}>
+                    <Link
+                      href={`/reader?page=${page.page}`}
+                      className="flex min-h-12 items-center gap-3 px-4 py-2 hover:bg-[var(--subtle)]"
+                    >
+                      <span className="flex flex-1 flex-wrap items-center justify-between gap-x-4">
+                        <span className="font-semibold">
+                          Halaman {page.page}
+                        </span>
+                        <span className="text-sm text-[var(--muted)]">
+                          {page.misses} dari {page.attempts} belum lancar
+                          {page.hints > 0 ? `, ${page.hints} petunjuk` : ""}
+                        </span>
+                      </span>
+                      <ChevronRight
+                        aria-hidden
+                        className="size-4 shrink-0 text-[var(--muted)]"
+                      />
+                    </Link>
                   </li>
                 ))}
               </ul>

@@ -53,6 +53,11 @@ test("critical memorization flow", async ({
   await expect(page.getByLabel("Pertanyaan").getByRole("button")).toHaveCount(
     4
   );
+  // The four questions exist already, but none has been answered yet.
+  const cycleProgress = page.getByRole("progressbar", {
+    name: "Progres halaman dalam siklus"
+  });
+  await expect(cycleProgress).toHaveAttribute("aria-valuenow", "0");
 
   // Grading is gated on a complete reveal - there is no "grade early"
   // shortcut anymore, so "Evaluasi jawaban" must not be visible yet.
@@ -90,6 +95,8 @@ test("critical memorization flow", async ({
   await expect(
     page.getByRole("heading", { name: "Latihan hafalan" })
   ).toBeVisible();
+
+  await expect(cycleProgress).toHaveAttribute("aria-valuenow", "1");
 
   // Questions 2-4: reveal fully then submit bel/tuntun counts - 0/0
   // derives to CORRECT, anything else derives to MISSED (see
