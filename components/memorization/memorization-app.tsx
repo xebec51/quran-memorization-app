@@ -327,6 +327,7 @@ export function MemorizationApp({
     setPkg({
       ...pkg,
       state: nextPackageCompleted ? "COMPLETED" : pkg.state,
+      cycle: { ...pkg.cycle, pagesTested: pkg.cycle.pagesTested + 1 },
       questions: nextQuestions,
       activeQuestionId: nextActiveId
     });

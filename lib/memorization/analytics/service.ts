@@ -29,7 +29,6 @@ export async function getAnalytics(userId: string) {
     const [
       pagesTested,
       packagesCompleted,
-      totalQuestions,
       assessments,
       hints,
       bandRows,
@@ -37,7 +36,9 @@ export async function getAnalytics(userId: string) {
       recentPackages
     ] = await Promise.all([
       cycle
-        ? prisma.memorizationQuestion.count({ where: { cycleId: cycle.id } })
+        ? prisma.memorizationQuestion.count({
+            where: { cycleId: cycle.id, assessment: { isNot: null } }
+          })
         : Promise.resolve(0),
       cycle
         ? prisma.memorizationPackage.count({
@@ -54,9 +55,11 @@ export async function getAnalytics(userId: string) {
       // Promise.all that reads MemorizationQuestion, directly or via a
       // relation, is scoped to cycleId IS NOT NULL, same as
       // pagesTested/packagesCompleted above.
-      prisma.memorizationQuestion.count({
-        where: { userId, cycleId: { not: null } }
-      }),
+      //
+      // A package creates its four questions up front, so a question row on
+      // its own says nothing about the user. Only assessed questions count
+      // here (inner join on QuestionAssessment); including unanswered ones
+      // would inflate progress and drag every fluency percentage down.
       prisma.questionAssessment.groupBy({
         by: ["assessment"],
         where: { userId, question: { cycleId: { not: null } } },
@@ -74,11 +77,14 @@ export async function getAnalytics(userId: string) {
           COUNT(hint."id")::int AS "hints",
           COUNT(DISTINCT CASE WHEN assessment."assessment" = 'CORRECT' THEN question."id" END)::int AS "correct"
         FROM "MemorizationQuestion" AS question
-        LEFT JOIN "QuestionAssessment" AS assessment ON assessment."questionId" = question."id"
+        INNER JOIN "QuestionAssessment" AS assessment ON assessment."questionId" = question."id"
         LEFT JOIN "HintEvent" AS hint ON hint."questionId" = question."id"
         WHERE question."userId" = ${userId} AND question."cycleId" IS NOT NULL
         GROUP BY question."juzBand"
       `,
+      // One miss is enough to list a page: a cycle tests each page only once,
+      // so asking for more would leave this empty until the next cycle. Ties
+      // are therefore common, and the latest result goes first.
       prisma.$queryRaw<WeakestPageRow[]>`
         SELECT
           question."primaryPageNumber"::int AS "page",
@@ -86,14 +92,14 @@ export async function getAnalytics(userId: string) {
           COUNT(hint."id")::int AS "hints",
           COUNT(DISTINCT CASE WHEN assessment."assessment" IN ('MISSED', 'PARTIAL') THEN question."id" END)::int AS "misses"
         FROM "MemorizationQuestion" AS question
-        LEFT JOIN "QuestionAssessment" AS assessment ON assessment."questionId" = question."id"
+        INNER JOIN "QuestionAssessment" AS assessment ON assessment."questionId" = question."id"
         LEFT JOIN "HintEvent" AS hint ON hint."questionId" = question."id"
         WHERE question."userId" = ${userId} AND question."cycleId" IS NOT NULL
         GROUP BY question."primaryPageNumber"
-        HAVING COUNT(DISTINCT question."id") >= 2
+        HAVING COUNT(DISTINCT CASE WHEN assessment."assessment" IN ('MISSED', 'PARTIAL') THEN question."id" END) > 0
         ORDER BY (
           COUNT(DISTINCT CASE WHEN assessment."assessment" IN ('MISSED', 'PARTIAL') THEN question."id" END) + COUNT(hint."id")
-        ) DESC
+        ) DESC, MAX(assessment."createdAt") DESC
         LIMIT 8
       `,
       prisma.memorizationPackage.findMany({
@@ -134,7 +140,10 @@ export async function getAnalytics(userId: string) {
       targetPages: plan?.targetPageCount ?? 604,
       packagesCompleted,
       packagesPerCycle: plan?.packages.length ?? 151,
-      totalQuestions,
+      totalQuestions: assessments.reduce(
+        (sum, item) => sum + item._count.assessment,
+        0
+      ),
       assessmentDistribution: [
         {
           assessment: "CORRECT",

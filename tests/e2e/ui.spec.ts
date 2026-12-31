@@ -18,6 +18,23 @@ test("mushaf opens on the last page read and steps between pages", async ({
   await expect(page.locator("[data-ayah='112:4']")).toBeVisible();
 });
 
+test("mushaf opens a linked page, then remembers where reading continued", async ({
+  page
+}) => {
+  await page.goto("/reader?page=604");
+  await expect(page.locator("[data-ayah='112:1']")).toBeVisible();
+  await expect(page).toHaveURL(/\/reader$/);
+
+  await page.getByRole("button", { name: "Sebelumnya: Halaman 603" }).click();
+  await expect(page.locator("[data-ayah='111:1']")).toBeVisible();
+  await page.reload();
+  await expect(page.locator("[data-ayah='111:1']")).toBeVisible();
+
+  // An impossible page falls back to the last one read.
+  await page.goto("/reader?page=999");
+  await expect(page.locator("[data-ayah='111:1']")).toBeVisible();
+});
+
 test("mushaf rejects a page number outside the mushaf", async ({ page }) => {
   await page.goto("/reader");
   await expect(page.locator("[data-ayah='1:1']")).toBeVisible();

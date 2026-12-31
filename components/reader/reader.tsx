@@ -37,6 +37,11 @@ const STORAGE_KEY = "tasmiq:mushaf";
 const BASMALAH = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
 
 function readPosition(): { mode: Mode; value: number } {
+  // A link such as /reader?page=77 wins over the last page read.
+  const linked = Number(new URLSearchParams(location.search).get("page"));
+  if (Number.isInteger(linked) && linked >= 1 && linked <= LIMITS.page) {
+    return { mode: "page", value: linked };
+  }
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
     if (
@@ -100,6 +105,9 @@ export function Reader({ chapters }: { chapters: Chapter[] }) {
           STORAGE_KEY,
           JSON.stringify({ mode: nextMode, value: nextValue })
         );
+        // The position is remembered now, so drop ?page=: otherwise a reload
+        // would jump back to the linked page after reading on from it.
+        if (location.search) history.replaceState(null, "", location.pathname);
       } catch {
         // Remembering the last page is a convenience, not a requirement.
       }
